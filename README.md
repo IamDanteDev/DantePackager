@@ -1,8 +1,8 @@
-# TurboWarp Packager
+# Dante Packager
 
 https://packager.turbowarp.org/
 
-Converts Scratch projects into HTML files, zip archives, or executable programs for Windows, macOS, and Linux.
+Converts Scratch projects into HTML files, zip archives, Android APK projects, or executable programs for Windows, macOS, and Linux.
 
 ## Development
 
@@ -88,6 +88,43 @@ npm run build-standalone-prod
 ```
 
 The build outputs to `dist/standalone.html`.
+
+## Android (APK)
+
+The "Android application (APK project)" environment packages the project into a
+Capacitor project: `www/` holds the same web app as the "Zip" environment,
+`capacitor.config.json` holds the app name and application ID, and
+`android-project.json` holds the metadata that the build script applies. The app
+name, version, application ID and launcher icon come from the options in the UI.
+
+A browser cannot run Gradle, so the website downloads `<name>.capacitor.zip`, not an
+APK. Compile it into an installable APK with Node.js:
+
+```
+npm run android -- "My Game.capacitor.zip"
+```
+
+The script accepts the Capacitor bundle, a plain HTML file from the "Plain HTML"
+environment, a zip from the "Zip" environment, or a directory containing
+`index.html`. It installs Capacitor in a work directory, runs `cap add android` and
+`cap sync android`, applies the app name, version, application ID and launcher
+icons, and runs `gradlew assembleDebug`. The path of the generated APK is printed at
+the end.
+
+Requirements:
+
+- Node.js 24 or newer (Capacitor 9 requires it).
+- A JDK on `PATH`. Capacitor recommends JDK 21; its Gradle wrapper requires JDK 17 or newer.
+- The Android SDK with `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) pointing to it, and the
+  `platforms` and `build-tools` packages for the `compileSdk` that Capacitor uses
+  installed. See the Android command line tools documentation:
+  https://developer.android.com/studio#command-line-tools-only
+
+Useful flags: `--prepare-only` stops after the native project is generated (works
+without the Android SDK), `--title`, `--version`, `--app-id`, `--version-code`,
+`--icon` and `--out` override the metadata, and `--release` with `--keystore`,
+`--keystore-password` and `--key-alias` signs a release APK. Run
+`npm run android -- --help` for the complete list.
 
 ## Node.js module and API
 
