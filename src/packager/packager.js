@@ -11,6 +11,7 @@ import {APP_NAME, WEBSITE, COPYRIGHT_NOTICE, ACCENT_COLOR} from './brand.js';
 import {OutdatedPackagerError} from '../common/errors.js';
 import {darken} from './colors.js';
 import {Adapter} from './adapter.js';
+import {getAndroidProjectMetadata, generateAndroidProjectFiles} from './android.js';
 import encodeBigString from './encode-big-string.js';
 
 const PROGRESS_LOADED_SCRIPTS = 0.1;
@@ -1028,6 +1029,33 @@ cd "$(dirname "$0")"
     return result;
   }
 
+  /**
+   * Wrap the packaged web app in a Capacitor project that tools/android/build-apk.js can compile.
+   * The app name, version and icon come from the normal options, so the generated Android app
+   * always matches what the user sees in the packager UI.
+   * @param {import('@turbowarp/jszip')} projectZip
+   */
+  async addAndroid (projectZip) {
+    const metadata = getAndroidProjectMetadata(this.options);
+
+    // Capacitor expects the web assets inside webDir (www) rather than at the project root.
+    for (const path of Object.keys(projectZip.files)) {
+      const file = projectZip.files[path];
+      setFileFast(projectZip, `www/${path}`, file);
+      delete projectZip.files[path];
+    }
+
+    // The selected icon (or the built-in default) is rendered into launcher icons by the build script.
+    const icon = await Adapter.getAppIcon(this.options.app.icon);
+    projectZip.file('resources/icon.png', icon);
+
+    for (const [path, contents] of Object.entries(generateAndroidProjectFiles(metadata))) {
+      projectZip.file(path, contents);
+    }
+
+    return projectZip;
+  }
+
   generateFilename (extension) {
     return `${this.options.app.windowTitle}.${extension}`;
   }
@@ -1724,6 +1752,8 @@ cd "$(dirname "$0")"
         zip = await this.addElectron(zip);
       } else if (this.options.target === 'webview-mac') {
         zip = await this.addWebViewMac(zip);
+      } else if (this.options.target === 'android') {
+        zip = await this.addAndroid(zip);
       }
 
       this.ensureNotAborted();
@@ -1741,7 +1771,7 @@ cd "$(dirname "$0")"
           }));
         }),
         type: 'application/zip',
-        filename: this.generateFilename('zip')
+        filename: this.generateFilename(this.options.target === 'android' ? 'capacitor.zip' : 'zip')
       };
     }
     return {
