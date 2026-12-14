@@ -1,5 +1,6 @@
 <script>
   import {_} from '../locales/index.js';
+  import brandLogo from '../../static/DantePackagerLogo.svg';
   import {fade} from 'svelte/transition';
   import ComplexMessage from './ComplexMessage.svelte';
   import Section from './Section.svelte';
@@ -126,6 +127,12 @@
   .version a {
     color: inherit;
   }
+  .brand-logo {
+    display: block;
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+  }
 </style>
 
 <Modals bind:modalVisible={modalVisible} />
@@ -133,7 +140,7 @@
 <main aria-hidden={modalVisible} class:is-not-safari={!isSafari}>
   <Section accent={ACCENT_COLOR}>
     <div>
-      <h1>{APP_NAME}</h1>
+      <h1><img class="brand-logo" src={brandLogo} alt={APP_NAME} /></h1>
       {#if version}
         <p class="version">
           {version}
