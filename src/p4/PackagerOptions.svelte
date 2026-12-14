@@ -16,6 +16,7 @@
   import Preview from './preview.js';
   import deepClone from './deep-clone.js';
   import Packager from '../packager/web/export.js';
+  import {getAndroidAppId, getAndroidVersionCode} from '../packager/android.js';
   import Task from './task.js';
   import downloadURL from './download-url.js';
   import {recursivelySerializeBlobs, recursivelyDeserializeBlobs} from './blob-serializer.js';
@@ -75,6 +76,9 @@
   $: $options.loadingScreen.image = $loadingScreenImage;
 
   $: title = $options.app.windowTitle;
+
+  $: androidAppId = getAndroidAppId($options.app.packageName);
+  $: androidVersionCode = getAndroidVersionCode($options.app.version);
 
   const setOptions = (newOptions) => {
     $options = newOptions;
@@ -806,6 +810,10 @@
         <input type="radio" name="environment" bind:group={$options.target} value="electron-linux64">
         {$_('options.application-linux64').replace('{type}', 'Electron')}
       </label>
+      <label class="option">
+        <input type="radio" name="environment" bind:group={$options.target} value="android">
+        {$_('options.android')}
+      </label>
     </div>
 
     <details open={otherEnvironmentsInitiallyOpen}>
@@ -957,6 +965,16 @@
             <div>
               <h2>Linux</h2>
               <p>Linux support is still experimental.</p>
+            </div>
+          {:else if $options.target === 'android'}
+            <div>
+              <h2>Android</h2>
+              <p>{$_('options.androidInfo')}</p>
+              <p>{$_('options.androidBuildHelp')}</p>
+              <pre><code>npm run android -- "{title}.capacitor.zip"</code></pre>
+              <p>{$_('options.androidAppId').replace('{appId}', androidAppId)}</p>
+              <p>{$_('options.androidVersionCode').replace('{code}', String(androidVersionCode))}</p>
+              <p>{$_('options.androidResult')}</p>
             </div>
           {/if}
 

@@ -1,7 +1,7 @@
 {
   "p4": {
     "description1": {
-      "string": "Converts Scratch projects into HTML files, zip archives, or executable programs for Windows, macOS, and Linux."
+      "string": "Converts Scratch projects into HTML files, zip archives, Android APK projects, or executable programs for Windows, macOS, and Linux."
     },
     "description2": {
       "string": "If you just want an easy way to embed a project into your website, you may be interested in {embedding}."
@@ -449,6 +449,27 @@
     },
     "zip-one-asset": {
       "string": "Zip, combine assets into single file (not recommended)"
+    },
+    "android": {
+      "string": "Android application (APK project)",
+      "developer_comment": "Environment that produces a Capacitor project used to build an Android APK."
+    },
+    "androidInfo": {
+      "string": "Android apps are built with Capacitor. This website cannot run Gradle, so the download is a Capacitor project bundle that contains the packaged project, the app name, the version, the app ID and the icon you selected."
+    },
+    "androidBuildHelp": {
+      "string": "Compile the APK from a checkout of this repository (Node.js 24+, JDK 21+ and the Android SDK are required):"
+    },
+    "androidAppId": {
+      "string": "Application ID: {appId}",
+      "developer_comment": "{appId} is the Android application ID derived from the package name."
+    },
+    "androidVersionCode": {
+      "string": "Version code: {code}",
+      "developer_comment": "{code} is the Android version code derived from the version number."
+    },
+    "androidResult": {
+      "string": "The command prints the path of the generated APK. Use --prepare-only to generate the native Android project without running Gradle."
     },
     "application-win32": {
       "string": "{type} Windows application (32-bit)",
