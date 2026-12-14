@@ -29,7 +29,7 @@ PRIVACY_POLICY is a link to the privacy policy.
 If this is set to an empty string, the link is removed.
 */
 
-export const APP_NAME = 'TurboWarp Packager';
+export const APP_NAME = 'Dante Packager';
 export const WEBSITE = 'https://packager.turbowarp.org/';
 export const COPYRIGHT_NOTICE = `Copyright (C) 2021-2024 Thomas Weber
 
