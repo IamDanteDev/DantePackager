@@ -1,8 +1,37 @@
-# Dante Packager
+<p align="center">
+  <img src="static/DantePackagerLogo.svg" alt="Dante Packager logo" width="560">
+</p>
 
-https://packager.turbowarp.org/
+<h1 align="center">Dante Packager</h1>
 
-Converts Scratch projects into HTML files, zip archives, Android APK projects, or executable programs for Windows, macOS, and Linux.
+<p align="center">
+  Turn Scratch projects into shareable websites, archives, Android apps, and desktop applications.
+</p>
+
+<p align="center">
+  <a href="https://packager.turbowarp.org/"><img src="https://img.shields.io/badge/Launch%20Packager-Open%20the%20app-5b5bd6?style=for-the-badge" alt="Launch Packager"></a>
+  <a href="https://github.com/TurboWarp/packager/releases"><img src="https://img.shields.io/badge/Releases-Download-25292e?style=for-the-badge&logo=github" alt="GitHub releases"></a>
+</p>
+
+<p align="center">
+  <strong>🌐 Language:</strong>
+  <a href="readme/README.md">Español</a> ·
+  <a href="readme/README.pt.md">Português</a> ·
+  <a href="README.md">English</a> ·
+  <a href="readme/README.it.md">Italiano</a> ·
+  <a href="readme/README.zh.md">简体中文</a> ·
+  <a href="readme/README.ja.md">日本語</a>
+</p>
+
+<h2 align="center">Technical documentation</h2>
+
+<p align="center">
+  <a href="node-api-docs/README.md"><img src="https://img.shields.io/badge/Node.js%20API-Read%20the%20guide-43853d?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js API documentation"></a>
+  <a href="scaffolding-api-docs/README.md"><img src="https://img.shields.io/badge/Scaffolding%20API-Read%20the%20guide-6c47b8?style=for-the-badge" alt="Scaffolding API documentation"></a>
+  <a href="#android-apk"><img src="https://img.shields.io/badge/Android%20APK-Build%20guide-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android APK build guide"></a>
+</p>
+
+<hr>
 
 ## Development
 
