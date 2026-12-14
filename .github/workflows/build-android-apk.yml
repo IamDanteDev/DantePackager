@@ -1,0 +1,121 @@
+name: Build Android APK
+run-name: Build APK (${{ inputs.job_id }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Temporary build job identifier from the APK relay
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - name: Check out the selected branch
+      uses: actions/checkout@v6
+
+    - name: Install Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: 24
+        cache: npm
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Install Java
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 21
+        cache: gradle
+
+    - name: Install Android command-line tools
+      uses: android-actions/setup-android@v3
+
+    - name: Download project bundle
+      env:
+        ANDROID_RELAY_URL: ${{ vars.ANDROID_RELAY_URL }}
+        ANDROID_RELAY_TOKEN: ${{ secrets.ANDROID_RELAY_TOKEN }}
+        JOB_ID: ${{ inputs.job_id }}
+      run: |
+        test -n "$ANDROID_RELAY_URL" || { echo "ANDROID_RELAY_URL is not configured"; exit 1; }
+        test -n "$ANDROID_RELAY_TOKEN" || { echo "ANDROID_RELAY_TOKEN is not configured"; exit 1; }
+        curl --fail --silent --show-error --retry 3 \
+          -H "Authorization: Bearer $ANDROID_RELAY_TOKEN" \
+          "$ANDROID_RELAY_URL/internal/jobs/$JOB_ID/input" \
+          --output "$RUNNER_TEMP/project.capacitor.zip"
+
+    - name: Validate project bundle
+      run: |
+        if ! node tools/android/relay/validate-bundle.js "$RUNNER_TEMP/project.capacitor.zip" \
+          > "$RUNNER_TEMP/validate.log" 2>&1; then
+          echo "The uploaded project bundle is invalid."
+          exit 1
+        fi
+
+    - name: Prepare the Android project
+      run: |
+        if ! node tools/android/build-apk.js "$RUNNER_TEMP/project.capacitor.zip" \
+          --prepare-only \
+          --clean \
+          --work-dir "$RUNNER_TEMP/android-project" \
+          > "$RUNNER_TEMP/prepare.log" 2>&1; then
+          echo "Could not prepare the Android project."
+          exit 1
+        fi
+
+    - name: Install Android SDK packages
+      run: |
+        VARIABLES_FILE="$RUNNER_TEMP/android-project/android/variables.gradle"
+        COMPILE_SDK="$(sed -nE 's/.*compileSdkVersion[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' "$VARIABLES_FILE" | head -n 1)"
+        BUILD_TOOLS="$(sed -nE 's/.*buildToolsVersion[[:space:]]*=[[:space:]]*["\x27]([^"\x27]+)["\x27].*/\1/p' "$VARIABLES_FILE" | head -n 1)"
+        test -n "$COMPILE_SDK" || { echo "Could not read compileSdkVersion"; exit 1; }
+        test -n "$BUILD_TOOLS" || BUILD_TOOLS="${COMPILE_SDK}.0.0"
+        sdkmanager --licenses < <(yes) >/dev/null
+        sdkmanager "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${BUILD_TOOLS}"
+
+    - name: Build debug APK
+      run: |
+        if ! node tools/android/build-apk.js "$RUNNER_TEMP/project.capacitor.zip" \
+          --work-dir "$RUNNER_TEMP/android-project" \
+          --out "$RUNNER_TEMP/packager.apk" \
+          > "$RUNNER_TEMP/build.log" 2>&1; then
+          echo "The Android APK build failed."
+          exit 1
+        fi
+
+    - name: Upload APK to the relay
+      env:
+        ANDROID_RELAY_URL: ${{ vars.ANDROID_RELAY_URL }}
+        ANDROID_RELAY_TOKEN: ${{ secrets.ANDROID_RELAY_TOKEN }}
+        JOB_ID: ${{ inputs.job_id }}
+      run: |
+        curl --fail --silent --show-error --max-time 180 \
+          -X POST \
+          -H "Authorization: Bearer $ANDROID_RELAY_TOKEN" \
+          -H "Content-Type: application/vnd.android.package-archive" \
+          --data-binary @"$RUNNER_TEMP/packager.apk" \
+          "$ANDROID_RELAY_URL/internal/jobs/$JOB_ID/result"
+
+    - name: Notify relay when the build fails
+      if: failure()
+      env:
+        ANDROID_RELAY_URL: ${{ vars.ANDROID_RELAY_URL }}
+        ANDROID_RELAY_TOKEN: ${{ secrets.ANDROID_RELAY_TOKEN }}
+        JOB_ID: ${{ inputs.job_id }}
+      run: |
+        if [ -n "$ANDROID_RELAY_URL" ] && [ -n "$ANDROID_RELAY_TOKEN" ]; then
+          curl --silent --show-error --max-time 15 \
+            -X POST \
+            -H "Authorization: Bearer $ANDROID_RELAY_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"message":"APK build failed. The project may be incompatible or the build service may be unavailable."}' \
+            "$ANDROID_RELAY_URL/internal/jobs/$JOB_ID/fail"
+        fi

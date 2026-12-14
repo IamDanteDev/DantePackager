@@ -1,0 +1,22 @@
+name = "dante-packager-apk-relay"
+main = "tools/android/relay/worker.mjs"
+compatibility_date = "2026-12-14"
+workers_dev = true
+
+[vars]
+ANDROID_RELAY_ALLOWED_ORIGINS = "https://YOUR_SITE_ORIGIN"
+ANDROID_RELAY_GITHUB_REPOSITORY = "IamDanteDev/DantePackager"
+ANDROID_RELAY_GITHUB_REF = "master"
+ANDROID_RELAY_GITHUB_WORKFLOW = "build-android-apk.yml"
+
+[[r2_buckets]]
+binding = "APK_JOBS"
+bucket_name = "dante-packager-apk-jobs"
+
+[[ratelimits]]
+name = "BUILD_RATE_LIMIT"
+namespace_id = "917463281"
+
+[ratelimits.simple]
+limit = 5
+period = 60

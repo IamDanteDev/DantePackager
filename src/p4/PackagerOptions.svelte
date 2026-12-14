@@ -25,6 +25,8 @@
   import DropArea from './DropArea.svelte';
   import {APP_NAME} from '../packager/brand.js';
 
+  const ANDROID_APK_BUILD_URL = process.env.ANDROID_APK_BUILD_URL;
+
   export let projectData;
   export let title;
 
@@ -172,10 +174,103 @@
     return result;
   };
 
+  const wait = (milliseconds, signal) => new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timeout);
+      reject(new DOMException('The operation was aborted', 'AbortError'));
+    };
+    const timeout = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, milliseconds);
+    signal.addEventListener('abort', onAbort, {once: true});
+  });
+
+  const parseServiceResponse = async (response) => {
+    if (response.ok) {
+      return response.json();
+    }
+    const text = await response.text();
+    let message;
+    try {
+      message = JSON.parse(text).message;
+    } catch (error) {
+      message = '';
+    }
+    throw new Error(message || `APK build service returned HTTP ${response.status}.`);
+  };
+
+  const buildAndroidApk = async (task, packaged) => {
+    const controller = new AbortController();
+    task.whenAbort(() => controller.abort());
+    const apiURL = ANDROID_APK_BUILD_URL.replace(/\/+$/, '');
+    const signal = controller.signal;
+    const deadline = Date.now() + (30 * 60 * 1000);
+
+    if (packaged.blob.size > 100 * 1024 * 1024) {
+      throw new Error($_('options.androidBuildTooLarge'));
+    }
+
+    task.setProgress(0);
+    task.setProgressText($_('options.androidBuildUploading'));
+    const createResponse = await fetch(`${apiURL}/api/jobs`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/zip'},
+      body: packaged.blob,
+      signal
+    });
+    const {jobId} = await parseServiceResponse(createResponse);
+    if (typeof jobId !== 'string' || !/^[0-9a-f-]{36}$/.test(jobId)) {
+      throw new Error('The APK build service returned an invalid job ID.');
+    }
+
+    while (Date.now() < deadline) {
+      await wait(4000, signal);
+      const statusResponse = await fetch(`${apiURL}/api/jobs/${jobId}`, {signal});
+      const status = await parseServiceResponse(statusResponse);
+      if (status.status === 'failed') {
+        throw new Error(status.message || $_('options.androidBuildFailed'));
+      }
+      if (status.status === 'complete') {
+        task.setProgressText($_('options.androidBuildDownloading'));
+        const apkResponse = await fetch(`${apiURL}/api/jobs/${jobId}/apk`, {signal});
+        const blob = await apkResponse.blob();
+        if (!apkResponse.ok) {
+          throw new Error(`APK download failed with HTTP ${apkResponse.status}.`);
+        }
+        return {
+          blob,
+          url: URL.createObjectURL(blob),
+          filename: packaged.filename.replace(/\.capacitor\.zip$/i, '.apk')
+        };
+      }
+      if (status.status === 'queued') {
+        task.setProgressText($_('options.androidBuildQueued'));
+      } else if (status.status === 'building') {
+        task.setProgressText($_('options.androidBuildRunning'));
+      } else {
+        throw new Error('The APK build service returned an unknown job status.');
+      }
+    }
+    throw new Error($_('options.androidBuildTimeout'));
+  };
+
   const pack = async () => {
     resetResult();
     const task = new Task();
-    result = await task.do(runPackager(task, deepClone($options)));
+    const optionsClone = deepClone($options);
+    const packaged = await task.do(runPackager(task, optionsClone));
+    if (optionsClone.target === 'android' && ANDROID_APK_BUILD_URL) {
+      try {
+        result = await task.do(buildAndroidApk(task, packaged));
+        URL.revokeObjectURL(packaged.url);
+      } catch (error) {
+        result = packaged;
+        throw error;
+      }
+    } else {
+      result = packaged;
+    }
     task.done();
     downloadURL(result.filename, result.url);
   };
@@ -970,11 +1065,15 @@
             <div>
               <h2>Android</h2>
               <p>{$_('options.androidInfo')}</p>
-              <p>{$_('options.androidBuildHelp')}</p>
-              <pre><code>npm run android -- "{title}.capacitor.zip"</code></pre>
+              {#if ANDROID_APK_BUILD_URL}
+                <p>{$_('options.androidOnlineBuildInfo')}</p>
+              {:else}
+                <p>{$_('options.androidBuildHelp')}</p>
+                <pre><code>npm run android -- "{title}.capacitor.zip"</code></pre>
+                <p>{$_('options.androidResult')}</p>
+              {/if}
               <p>{$_('options.androidAppId').replace('{appId}', androidAppId)}</p>
               <p>{$_('options.androidVersionCode').replace('{code}', String(androidVersionCode))}</p>
-              <p>{$_('options.androidResult')}</p>
             </div>
           {/if}
 

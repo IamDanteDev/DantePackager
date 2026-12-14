@@ -18,18 +18,18 @@
     "postpublish": "node src/build/nodejs/update-readme.js restore",
     "android": "node tools/android/build-apk.js"
   },
-  "author": "GarboMuffin",
-  "homepage": "https://github.com/TurboWarp/packager#readme",
+  "author": "IamDanteDev",
+  "homepage": "https://github.com/IamDanteDev/DantePackager#readme",
   "keywords": [
     "scratch",
     "packager"
   ],
   "bugs": {
-    "url": "https://github.com/TurboWarp/packager/issues"
+    "url": "https://github.com/IamDanteDev/DantePackager/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/TurboWarp/packager.git"
+    "url": "git+https://github.com/IamDanteDev/DantePackager.git"
   },
   "license": "MPL-2.0",
   "dependencies": {

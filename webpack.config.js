@@ -124,7 +124,8 @@ const makeScaffolding = ({full}) => ({
 const commonFrontendPlugins = () => [
   new webpack.DefinePlugin({
     'process.env.SCAFFOLDING_BUILD_ID': buildId ? JSON.stringify(buildId) : '("development-" + Math.random().toString().substring(2))',
-    'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development')
+    'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
+    'process.env.ANDROID_APK_BUILD_URL': JSON.stringify(process.env.ANDROID_APK_BUILD_URL || '')
   })
 ];
 

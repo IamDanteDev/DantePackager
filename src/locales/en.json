@@ -455,10 +455,34 @@
       "developer_comment": "Environment that produces a Capacitor project used to build an Android APK."
     },
     "androidInfo": {
-      "string": "Android apps are built with Capacitor. This website cannot run Gradle, so the download is a Capacitor project bundle that contains the packaged project, the app name, the version, the app ID and the icon you selected."
+      "string": "Android apps are packaged with Capacitor and include the project, app name, version, application ID and selected icon."
     },
     "androidBuildHelp": {
-      "string": "Compile the APK from a checkout of this repository (Node.js 24+, JDK 21+ and the Android SDK are required):"
+      "string": "To compile the downloaded Capacitor bundle locally, use Node.js 24+, JDK 21+ and the Android SDK:"
+    },
+    "androidOnlineBuildInfo": {
+      "string": "When you select Package, this site uploads the bundle to a temporary build relay. GitHub Actions builds the APK and returns it here."
+    },
+    "androidBuildUploading": {
+      "string": "Uploading the project to the APK build service..."
+    },
+    "androidBuildQueued": {
+      "string": "Waiting for a GitHub Actions build runner..."
+    },
+    "androidBuildRunning": {
+      "string": "Building the APK. This may take several minutes..."
+    },
+    "androidBuildDownloading": {
+      "string": "Downloading the finished APK..."
+    },
+    "androidBuildTooLarge": {
+      "string": "This project is larger than the 100 MiB online build limit. Download the Capacitor bundle and build it locally instead."
+    },
+    "androidBuildFailed": {
+      "string": "The APK build failed. Please try again later."
+    },
+    "androidBuildTimeout": {
+      "string": "The APK build took too long to finish. Please try again later."
     },
     "androidAppId": {
       "string": "Application ID: {appId}",
