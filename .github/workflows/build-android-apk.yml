@@ -26,20 +26,6 @@ jobs:
         node-version: 24
         cache: npm
 
-    - name: Install dependencies
-      run: npm ci
-
-    - name: Install Java
-      uses: actions/setup-java@v5
-      with:
-        distribution: temurin
-        java-version: 21
-
-    - name: Install Android command-line tools
-      uses: android-actions/setup-android@v3
-      with:
-        packages: platform-tools
-
     - name: Download project bundle
       env:
         ANDROID_RELAY_URL: ${{ vars.ANDROID_RELAY_URL }}
@@ -53,6 +39,20 @@ jobs:
           -H "Authorization: Bearer $ANDROID_RELAY_TOKEN" \
           "$ANDROID_RELAY_URL/internal/jobs/$JOB_ID/input" \
           --output "$RUNNER_TEMP/project.capacitor.zip"
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Install Java
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 21
+
+    - name: Install Android command-line tools
+      uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
 
     - name: Validate project bundle
       run: |
@@ -73,6 +73,11 @@ jobs:
           exit 1
         fi
 
+    - name: Select stable Android API 36
+      run: |
+        VARIABLES_FILE="$RUNNER_TEMP/android-project/android/variables.gradle"
+        node tools/android/configure-sdk.js "$VARIABLES_FILE" 36
+
     - name: Install Android SDK packages
       run: |
         VARIABLES_FILE="$RUNNER_TEMP/android-project/android/variables.gradle"
@@ -80,9 +85,9 @@ jobs:
         BUILD_TOOLS="$(sed -nE 's/.*buildToolsVersion[[:space:]]*=[[:space:]]*["\x27]([^"\x27]+)["\x27].*/\1/p' "$VARIABLES_FILE" | head -n 1)"
         test -n "$COMPILE_SDK" || { echo "Could not read compileSdkVersion"; exit 1; }
         test -n "$BUILD_TOOLS" || BUILD_TOOLS="${COMPILE_SDK}.0.0"
-        echo "Installing Android API ${COMPILE_SDK} and build-tools ${BUILD_TOOLS}, including preview packages."
-        sdkmanager --channel=3 --licenses < <(yes) >/dev/null
-        sdkmanager --channel=3 "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${BUILD_TOOLS}"
+        echo "Installing stable Android API ${COMPILE_SDK} and build-tools ${BUILD_TOOLS}."
+        sdkmanager --licenses < <(yes) >/dev/null
+        sdkmanager "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${BUILD_TOOLS}"
 
     - name: Cache Gradle dependencies
       uses: actions/cache@v4
