@@ -106,6 +106,10 @@ jobs:
           --out "$RUNNER_TEMP/packager.apk" \
           > "$RUNNER_TEMP/build.log" 2>&1; then
           echo "The Android APK build failed."
+          echo "Sanitized Gradle diagnostics:"
+          node tools/android/sanitize-gradle-log.js \
+            "$RUNNER_TEMP/build.log" \
+            "$RUNNER_TEMP/android-project/android-project.json"
           exit 1
         fi
 
