@@ -80,8 +80,19 @@ jobs:
         BUILD_TOOLS="$(sed -nE 's/.*buildToolsVersion[[:space:]]*=[[:space:]]*["\x27]([^"\x27]+)["\x27].*/\1/p' "$VARIABLES_FILE" | head -n 1)"
         test -n "$COMPILE_SDK" || { echo "Could not read compileSdkVersion"; exit 1; }
         test -n "$BUILD_TOOLS" || BUILD_TOOLS="${COMPILE_SDK}.0.0"
-        sdkmanager --licenses < <(yes) >/dev/null
-        sdkmanager "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${BUILD_TOOLS}"
+        echo "Installing Android API ${COMPILE_SDK} and build-tools ${BUILD_TOOLS}, including preview packages."
+        sdkmanager --channel=3 --licenses < <(yes) >/dev/null
+        sdkmanager --channel=3 "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${BUILD_TOOLS}"
+
+    - name: Cache Gradle dependencies
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ runner.os }}-gradle-${{ hashFiles('src/packager/android.js') }}
+        restore-keys: |
+          ${{ runner.os }}-gradle-
 
     - name: Build debug APK
       run: |
