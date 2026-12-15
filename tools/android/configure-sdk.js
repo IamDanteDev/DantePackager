@@ -3,6 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const SDK_SETTINGS = ['compileSdkVersion', 'targetSdkVersion'];
+const ANDROIDX_CORE_VERSION = '1.18.0';
 
 export const configureAndroidSdk = (variables, sdkVersion) => {
   if (!Number.isSafeInteger(sdkVersion) || sdkVersion < 1) {
@@ -15,6 +16,16 @@ export const configureAndroidSdk = (variables, sdkVersion) => {
       throw new Error(`Generated Android project is missing ${setting}.`);
     }
     variables = variables.replace(pattern, (_, prefix) => `${prefix}${sdkVersion}`);
+  }
+
+  const coreVersionPattern = /^([ \t]*androidxCoreVersion\s*=\s*)['"][^'"]*['"]/m;
+  if (coreVersionPattern.test(variables)) {
+    variables = variables.replace(coreVersionPattern, (_, prefix) => `${prefix}'${ANDROIDX_CORE_VERSION}'`);
+  } else {
+    variables = variables.replace(
+      /^([ \t]*)(compileSdkVersion\s*=.*)$/m,
+      (_, indentation, setting) => `${indentation}${setting}\n${indentation}androidxCoreVersion = '${ANDROIDX_CORE_VERSION}'`
+    );
   }
   return variables;
 };

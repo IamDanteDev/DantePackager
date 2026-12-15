@@ -12,8 +12,19 @@ test('configures compile and target SDK while preserving other Gradle settings',
   assert.strictEqual(configureAndroidSdk(variables, 36), `ext {
     minSdkVersion = 26
     compileSdkVersion = 36
+    androidxCoreVersion = '1.18.0'
     targetSdkVersion = 36
 }`);
+});
+
+test('pins an existing AndroidX Core version to one compatible with API 36', () => {
+  const variables = `ext {
+    compileSdkVersion = 37
+    targetSdkVersion = 37
+    androidxCoreVersion = '1.19.1'
+}`;
+
+  assert.match(configureAndroidSdk(variables, 36), /androidxCoreVersion = '1\.18\.0'/);
 });
 
 test('rejects generated projects without required SDK settings', () => {

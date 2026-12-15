@@ -20,6 +20,7 @@
   import Task from './task.js';
   import downloadURL from './download-url.js';
   import {recursivelySerializeBlobs, recursivelyDeserializeBlobs} from './blob-serializer.js';
+  import {fetchWithNetworkRetries} from './fetch-with-network-retries.js';
   import {readAsText} from '../common/readers.js';
   import merge from './merge.js';
   import DropArea from './DropArea.svelte';
@@ -255,7 +256,15 @@
     let lastBuildLogAt = buildStartedAt;
     while (Date.now() < deadline) {
       await wait(4000, signal);
-      const statusResponse = await fetch(`${apiURL}/api/jobs/${jobId}`, {signal});
+      const statusResponse = await fetchWithNetworkRetries(
+        window.fetch.bind(window),
+        `${apiURL}/api/jobs/${jobId}`,
+        {signal},
+        wait,
+        (attempt, maxRetries) => logPackager(
+          `Android build status request failed; retrying (${attempt}/${maxRetries})`
+        )
+      );
       if (statusResponse.status === 503) {
         const now = Date.now();
         if (now - lastBuildLogAt >= 30000) {
