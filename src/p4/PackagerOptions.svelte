@@ -26,6 +26,7 @@
   import {APP_NAME} from '../packager/brand.js';
 
   const ANDROID_APK_BUILD_URL = process.env.ANDROID_APK_BUILD_URL;
+  const logPackager = (...args) => console.info('[DantePackager]', ...args);
 
   export let projectData;
   export let title;
@@ -134,17 +135,24 @@
     const packager = new Packager();
     packager.options = options;
     packager.project = projectData.project;
+    logPackager('Starting project packaging', {target: options.target});
 
     task.addEventListener('abort', () => {
       packager.abort();
     });
 
     task.setProgressText($_('progress.loadingScripts'));
-
+    let lastExtensionProgress = -1;
     packager.addEventListener('fetch-extensions', ({detail}) => {
       task.setProgressText($_('progress.downloadingExtensions'));
       task.setProgress(detail.progress);
+      if (detail.progress === 1 || detail.progress - lastExtensionProgress >= 0.1) {
+        logPackager(`Downloading extension scripts: ${Math.round(detail.progress * 100)}%`);
+        lastExtensionProgress = detail.progress;
+      }
     });
+    let lastAsset = null;
+    let lastAssetProgress = -1;
     packager.addEventListener('large-asset-fetch', ({detail}) => {
       let thing;
       if (detail.asset.startsWith('nwjs-')) {
@@ -160,13 +168,29 @@
         task.setProgressText($_('progress.loadingLargeAsset').replace('{thing}', thing));
       }
       task.setProgress(detail.progress);
+      if (
+        detail.asset !== lastAsset ||
+        detail.progress === 1 ||
+        detail.progress - lastAssetProgress >= 0.1
+      ) {
+        logPackager(`Loading ${detail.asset}: ${Math.round(detail.progress * 100)}%`);
+        lastAsset = detail.asset;
+        lastAssetProgress = detail.progress;
+      }
     });
     packager.addEventListener('zip-progress', ({detail}) => {
       task.setProgressText($_('progress.compressingProject'));
       task.setProgress(detail.progress);
     });
 
-    const result = await packager.package();
+    let result;
+    try {
+      result = await packager.package();
+    } catch (error) {
+      console.error('[DantePackager] Project packaging failed', error);
+      throw error;
+    }
+    logPackager('Project packaging completed');
     result.blob = new Blob([result.data], {
       type: result.type
     });
@@ -211,6 +235,7 @@
       throw new Error($_('options.androidBuildTooLarge'));
     }
 
+    logPackager('Uploading Android project bundle', {sizeBytes: packaged.blob.size});
     task.setProgress(0);
     task.setProgressText($_('options.androidBuildUploading'));
     const createResponse = await fetch(`${apiURL}/api/jobs`, {
@@ -223,21 +248,48 @@
     if (typeof jobId !== 'string' || !/^[0-9a-f-]{36}$/.test(jobId)) {
       throw new Error('The APK build service returned an invalid job ID.');
     }
+    logPackager('Android build request accepted');
 
+    let lastBuildStatus = null;
     while (Date.now() < deadline) {
       await wait(4000, signal);
       const statusResponse = await fetch(`${apiURL}/api/jobs/${jobId}`, {signal});
+      if (statusResponse.status === 503) {
+        if (statusResponse.body) {
+          await statusResponse.body.cancel();
+        }
+        continue;
+      }
       const status = await parseServiceResponse(statusResponse);
+      if (status.status !== lastBuildStatus) {
+        logPackager(`Android build status: ${status.status}`);
+        lastBuildStatus = status.status;
+      }
       if (status.status === 'failed') {
         throw new Error(status.message || $_('options.androidBuildFailed'));
       }
       if (status.status === 'complete') {
+        logPackager('Android build completed; downloading APK');
         task.setProgressText($_('options.androidBuildDownloading'));
-        const apkResponse = await fetch(`${apiURL}/api/jobs/${jobId}/apk`, {signal});
-        const blob = await apkResponse.blob();
-        if (!apkResponse.ok) {
-          throw new Error(`APK download failed with HTTP ${apkResponse.status}.`);
+        let blob;
+        for (let retry = 0; retry < 20; retry++) {
+          const apkResponse = await fetch(`${apiURL}/api/jobs/${jobId}/apk`, {signal});
+          if (apkResponse.ok) {
+            blob = await apkResponse.blob();
+            break;
+          }
+          if (apkResponse.status !== 503 || retry === 19) {
+            await parseServiceResponse(apkResponse);
+          }
+          if (apkResponse.body) {
+            await apkResponse.body.cancel();
+          }
+          await wait(4000, signal);
         }
+        if (!blob) {
+          throw new Error('The APK is still syncing. Please try again.');
+        }
+        logPackager('APK downloaded', {sizeBytes: blob.size});
         return {
           blob,
           url: URL.createObjectURL(blob),
@@ -266,6 +318,7 @@
         URL.revokeObjectURL(packaged.url);
       } catch (error) {
         result = packaged;
+        console.error('[DantePackager] Android APK build failed', error);
         throw error;
       }
     } else {
