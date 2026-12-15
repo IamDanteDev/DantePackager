@@ -229,7 +229,8 @@
     task.whenAbort(() => controller.abort());
     const apiURL = ANDROID_APK_BUILD_URL.replace(/\/+$/, '');
     const signal = controller.signal;
-    const deadline = Date.now() + (30 * 60 * 1000);
+    const buildStartedAt = Date.now();
+    const deadline = buildStartedAt + (30 * 60 * 1000);
 
     if (packaged.blob.size > 100 * 1024 * 1024) {
       throw new Error($_('options.androidBuildTooLarge'));
@@ -251,19 +252,30 @@
     logPackager('Android build request accepted');
 
     let lastBuildStatus = null;
+    let lastBuildLogAt = buildStartedAt;
     while (Date.now() < deadline) {
       await wait(4000, signal);
       const statusResponse = await fetch(`${apiURL}/api/jobs/${jobId}`, {signal});
       if (statusResponse.status === 503) {
+        const now = Date.now();
+        if (now - lastBuildLogAt >= 30000) {
+          logPackager(`Waiting for relay status (${Math.floor((now - buildStartedAt) / 1000)}s elapsed)`);
+          lastBuildLogAt = now;
+        }
         if (statusResponse.body) {
           await statusResponse.body.cancel();
         }
         continue;
       }
       const status = await parseServiceResponse(statusResponse);
+      const now = Date.now();
       if (status.status !== lastBuildStatus) {
-        logPackager(`Android build status: ${status.status}`);
+        logPackager(`Android build status: ${status.status} (${Math.floor((now - buildStartedAt) / 1000)}s elapsed)`);
         lastBuildStatus = status.status;
+        lastBuildLogAt = now;
+      } else if (now - lastBuildLogAt >= 30000) {
+        logPackager(`Android build still ${status.status} (${Math.floor((now - buildStartedAt) / 1000)}s elapsed)`);
+        lastBuildLogAt = now;
       }
       if (status.status === 'failed') {
         throw new Error(status.message || $_('options.androidBuildFailed'));
