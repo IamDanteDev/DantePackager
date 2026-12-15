@@ -34,7 +34,6 @@ jobs:
       with:
         distribution: temurin
         java-version: 21
-        cache: gradle
 
     - name: Install Android command-line tools
       uses: android-actions/setup-android@v3
@@ -47,7 +46,8 @@ jobs:
       run: |
         test -n "$ANDROID_RELAY_URL" || { echo "ANDROID_RELAY_URL is not configured"; exit 1; }
         test -n "$ANDROID_RELAY_TOKEN" || { echo "ANDROID_RELAY_TOKEN is not configured"; exit 1; }
-        curl --fail --silent --show-error --retry 3 \
+        curl --fail --silent --show-error --retry 12 --retry-delay 5 \
+          --retry-max-time 90 --retry-all-errors --max-time 180 \
           -H "Authorization: Bearer $ANDROID_RELAY_TOKEN" \
           "$ANDROID_RELAY_URL/internal/jobs/$JOB_ID/input" \
           --output "$RUNNER_TEMP/project.capacitor.zip"
