@@ -86,19 +86,27 @@ export const validateSwitchBundle = async (inputFile) => {
       typeof suppliedMetadata.appName !== 'string' ||
       typeof suppliedMetadata.versionName !== 'string' ||
       typeof suppliedMetadata.hasCustomIcon !== 'boolean' ||
-      suppliedMetadata.scratchEverywhereRef !== SCRATCH_EVERYWHERE_REF) {
+      suppliedMetadata.scratchEverywhereRef !== SCRATCH_EVERYWHERE_REF ||
+      (Object.prototype.hasOwnProperty.call(suppliedMetadata, 'author') && typeof suppliedMetadata.author !== 'string') ||
+      (Object.prototype.hasOwnProperty.call(suppliedMetadata, 'description') && typeof suppliedMetadata.description !== 'string')) {
     throw new Error(`Invalid ${SWITCH_METADATA_FILE}: expected metadata for ScratchEverywhere ${SCRATCH_EVERYWHERE_REF}.`);
   }
   const metadata = getSwitchProjectMetadata({
     app: {
       windowTitle: suppliedMetadata.appName,
+      author: typeof suppliedMetadata.author === 'string' ? suppliedMetadata.author : undefined,
+      description: typeof suppliedMetadata.description === 'string' ? suppliedMetadata.description : '',
       version: suppliedMetadata.versionName,
       icon: suppliedMetadata.hasCustomIcon ? true : null
     }
   });
   if (metadata.outputName !== suppliedMetadata.outputName ||
-      Boolean(iconEntry) !== metadata.hasCustomIcon) {
-    throw new Error(`Invalid ${SWITCH_METADATA_FILE}: the output name or icon entry does not match the metadata.`);
+      Boolean(iconEntry) !== metadata.hasCustomIcon ||
+      metadata.appName !== suppliedMetadata.appName ||
+      metadata.versionName !== suppliedMetadata.versionName ||
+      (Object.prototype.hasOwnProperty.call(suppliedMetadata, 'author') && metadata.author !== suppliedMetadata.author) ||
+      (Object.prototype.hasOwnProperty.call(suppliedMetadata, 'description') && metadata.description !== suppliedMetadata.description)) {
+    throw new Error(`Invalid ${SWITCH_METADATA_FILE}: metadata fields do not match the supplied bundle.`);
   }
 
   const projectData = await projectEntry.async('nodebuffer');

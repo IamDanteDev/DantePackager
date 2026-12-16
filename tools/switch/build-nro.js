@@ -163,6 +163,8 @@ const readBundle = async (input) => {
   const metadata = getSwitchProjectMetadata({
     app: {
       windowTitle: suppliedMetadata.appName,
+      author: typeof suppliedMetadata.author === 'string' ? suppliedMetadata.author : undefined,
+      description: typeof suppliedMetadata.description === 'string' ? suppliedMetadata.description : '',
       version: suppliedMetadata.versionName,
       icon: suppliedMetadata.hasCustomIcon ? true : null
     }
@@ -257,7 +259,7 @@ const buildNro = async (sourceDirectory, method, metadata) => {
   const buildDirectory = path.join(sourceDirectory, buildDirectoryName);
   const cmakeArguments = [
     `-DSE_APP_NAME=${metadata.appName}`,
-    '-DSE_APP_AUTHOR=Dante Packager',
+    `-DSE_APP_AUTHOR=${metadata.author}`,
     `-DSE_APP_VERSION=${metadata.versionName}`,
     `-DSE_OUTPUT_NAME=${metadata.outputName}`,
     '-DSE_RENDERER=all'

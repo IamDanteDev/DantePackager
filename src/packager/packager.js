@@ -18,6 +18,7 @@ import {
   generateSwitchProjectFiles,
   getSwitchProjectMetadata
 } from './switch.js';
+import {parseDesktopFrameworkTarget, getDesktopFrameworkMetadata, generateDesktopFrameworkFiles} from './desktop-frameworks.js';
 import encodeBigString from './encode-big-string.js';
 
 const PROGRESS_LOADED_SCRIPTS = 0.1;
@@ -1048,6 +1049,20 @@ cd "$(dirname "$0")"
    * always matches what the user sees in the packager UI.
    * @param {import('@turbowarp/jszip')} projectZip
    */
+  async addDesktopFramework (projectZip, target) {
+    const metadata = getDesktopFrameworkMetadata(this.options, target);
+    const zip = new (await getJSZip());
+
+    for (const [path, data] of Object.entries(projectZip.files)) {
+      setFileFast(zip, `www/${path}`, data);
+    }
+    for (const [path, contents] of Object.entries(generateDesktopFrameworkFiles(metadata))) {
+      zip.file(path, contents);
+    }
+
+    return zip;
+  }
+
   async addAndroid (projectZip) {
     const metadata = getAndroidProjectMetadata(this.options);
 
@@ -1864,6 +1879,8 @@ cd "$(dirname "$0")"
         zip = await this.addWebViewMac(zip);
       } else if (this.options.target === 'android') {
         zip = await this.addAndroid(zip);
+      } else if (parseDesktopFrameworkTarget(this.options.target)) {
+        zip = await this.addDesktopFramework(zip, this.options.target);
       }
 
       this.ensureNotAborted();
@@ -1990,7 +2007,9 @@ Packager.DEFAULT_OPTIONS = () => ({
     version: '1.0.0',
     escapeBehavior: 'unfullscreen-only',
     windowControls: 'default',
-    backgroundThrottling: false
+    backgroundThrottling: false,
+    author: '',
+    description: ''
   },
   chunks: {
     gamepad: false,

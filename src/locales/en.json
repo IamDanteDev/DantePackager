@@ -649,6 +649,12 @@
       "string": "Most new projects should use the options listed above instead.",
       "developer_comment": "Text describing the 'Other environments' section."
     },
+    "experimentalDesktop": {
+      "string": "{type} {platform} (experimental bundle)"
+    },
+    "experimentalDesktopHelp": {
+      "string": "Experimental: downloads a project bundle with your packaged web build and starter files. You build the native app locally with the framework toolchain."
+    },
     "applicationSettings": {
       "string": "Application Settings"
     },
@@ -658,14 +664,23 @@
     "switchAppName": {
       "string": "App name shown in Homebrew Menu"
     },
+    "switchAuthor": {
+      "string": "Homebrew Menu author"
+    },
+    "switchDescription": {
+      "string": "Description (saved in bundle)"
+    },
+    "switchDescriptionPlaceholder": {
+      "string": "Short description for your game"
+    },
     "switchAppIcon": {
       "string": "Homebrew Menu app icon (optional)"
     },
     "switchBuildInfo": {
-      "string": "This downloads a build bundle, not the finished NRO. Build it locally with Docker or DevkitPro. For this target, only the app name, version, and icon are customizable."
+      "string": "This downloads a build bundle, not the finished NRO. Build it locally with Docker or DevkitPro. For this target, the app name, author, version, and icon are customizable; description is saved in the bundle metadata."
     },
     "switchOnlineBuildInfo": {
-      "string": "When you select Package, the bundle is sent to a temporary relay and a GitHub Actions runner compiles and returns the NRO."
+      "string": "When you select Package, the bundle is sent to a temporary relay and a GitHub Actions runner compiles and returns the NRO. The bundle includes your selected app name, author, version, icon, and description."
     },
     "switchBuildUploading": {
       "string": "Uploading the Switch bundle to the build service..."

@@ -37,6 +37,10 @@
   import switchIcon from './icons/nintendo-switch.png';
   import stopIcon from './icons/stop.svg';
   import windowsIcon from './icons/windows.png';
+  import electronLogo from './icons/ElectronLogo.png';
+  import tauriLogo from './icons/TauriLogo.png';
+  import neutralinoLogo from './icons/Neutralino.png';
+  import reactLogo from './icons/ReactLogo.png';
 
   const ANDROID_APK_BUILD_URL = process.env.ANDROID_APK_BUILD_URL;
   const SWITCH_NRO_BUILD_URL = process.env.SWITCH_NRO_BUILD_URL;
@@ -103,6 +107,10 @@
   const getEnvironmentIcon = (target) => {
     if (target === 'android') return androidIcon;
     if (target === 'switch') return switchIcon;
+    if (target.startsWith('tauri-')) return tauriLogo;
+    if (target.startsWith('neutralino-')) return neutralinoLogo;
+    if (target.startsWith('react-')) return reactLogo;
+    if (target.startsWith('electron-')) return electronLogo;
     if (target.startsWith('nwjs-')) return nwjsIcon;
     if (target.includes('win')) return windowsIcon;
     if (target.includes('mac')) return macosIcon;
@@ -1276,6 +1284,41 @@
           {$_('options.application-linux64').replace('{type}', 'NW.js')}
         </label>
       </div>
+
+      <div class="group">
+        <label class="option">
+          <input type="radio" name="environment" bind:group={$options.target} value="tauri-win64">
+          <img class="environment-icon" src={getEnvironmentIcon('tauri-win64')} alt="" aria-hidden="true">
+          {$_('options.experimentalDesktop').replace('{type}', 'Tauri').replace('{platform}', 'Windows x64')}
+        </label>
+        <label class="option">
+          <input type="radio" name="environment" bind:group={$options.target} value="tauri-linux64">
+          <img class="environment-icon" src={getEnvironmentIcon('tauri-linux64')} alt="" aria-hidden="true">
+          {$_('options.experimentalDesktop').replace('{type}', 'Tauri').replace('{platform}', 'Linux x64')}
+        </label>
+        <label class="option">
+          <input type="radio" name="environment" bind:group={$options.target} value="neutralino-win64">
+          <img class="environment-icon" src={getEnvironmentIcon('neutralino-win64')} alt="" aria-hidden="true">
+          {$_('options.experimentalDesktop').replace('{type}', 'Neutralinojs').replace('{platform}', 'Windows x64')}
+        </label>
+        <label class="option">
+          <input type="radio" name="environment" bind:group={$options.target} value="neutralino-linux64">
+          <img class="environment-icon" src={getEnvironmentIcon('neutralino-linux64')} alt="" aria-hidden="true">
+          {$_('options.experimentalDesktop').replace('{type}', 'Neutralinojs').replace('{platform}', 'Linux x64')}
+        </label>
+      </div>
+      <div class="group">
+        <label class="option">
+          <input type="radio" name="environment" bind:group={$options.target} value="react-win64">
+          <img class="environment-icon" src={getEnvironmentIcon('react-win64')} alt="" aria-hidden="true">
+          {$_('options.experimentalDesktop').replace('{type}', 'React').replace('{platform}', 'Windows x64')}
+        </label>
+        <label class="option">
+          <input type="radio" name="environment" bind:group={$options.target} value="react-linux64">
+          <img class="environment-icon" src={getEnvironmentIcon('react-linux64')} alt="" aria-hidden="true">
+          {$_('options.experimentalDesktop').replace('{type}', 'React').replace('{platform}', 'Linux x64')}
+        </label>
+      </div>
     </details>
   </div>
 </Section>
@@ -1289,7 +1332,9 @@
           $icon = null;
           resetOptions([
             'app.windowTitle',
-            'app.version'
+            'app.version',
+            'app.author',
+            'app.description'
           ]);
           return;
         }
@@ -1307,6 +1352,14 @@
           <label class="option">
             {$_('options.switchAppName')}
             <input type="text" bind:value={$options.app.windowTitle}>
+          </label>
+          <label class="option">
+            {$_('options.switchAuthor')}
+            <input type="text" bind:value={$options.app.author} placeholder="Dante Packager">
+          </label>
+          <label class="option">
+            {$_('options.switchDescription')}
+            <input type="text" bind:value={$options.app.description} maxlength="512" placeholder={$_('options.switchDescriptionPlaceholder')}>
           </label>
           <div class="option">
             {$_('options.switchAppIcon')}

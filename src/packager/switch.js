@@ -14,23 +14,33 @@ const slugify = (value) => value
   .slice(0, 48)
   .replace(/-+$/g, '') || 'scratch-project';
 
+const assertSafeText = (value, label, maxBytes) => {
+  const text = String(value || '').trim();
+  const textEncoder = new TextEncoder();
+  if (!text || /[\u0000-\u001f\u007f]/.test(text)) {
+    throw new Error(`${label} must not be empty or contain control characters.`);
+  }
+  if (textEncoder.encode(text).byteLength > maxBytes) {
+    throw new Error(`${label} must be ${maxBytes} UTF-8 bytes or fewer.`);
+  }
+  return text;
+};
+
 export const getSwitchProjectMetadata = (options) => {
-  const appName = String(options.app.windowTitle || '').trim();
+  const appName = assertSafeText(options.app.windowTitle, 'Nintendo Switch app name', 0x1ff);
+  const author = assertSafeText(options.app.author || APP_NAME, 'Nintendo Switch author', 0xff);
+  const description = String(options.app.description || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 512);
   const versionName = String(options.app.version || '').trim();
   const textEncoder = new TextEncoder();
 
-  if (!appName || /[\u0000-\u001f\u007f]/.test(appName)) {
-    throw new Error('Nintendo Switch app name must not be empty or contain control characters.');
-  }
-  if (textEncoder.encode(appName).byteLength > 0x1ff) {
-    throw new Error('Nintendo Switch app name must be 511 UTF-8 bytes or fewer.');
-  }
   if (!/^\d+\.\d+\.\d+$/.test(versionName) || textEncoder.encode(versionName).byteLength > 0xf) {
     throw new Error('Nintendo Switch app version must be X.Y.Z and no longer than 15 bytes.');
   }
 
   return {
     appName,
+    author,
+    description,
     versionName,
     outputName: slugify(appName),
     hasCustomIcon: Boolean(options.app.icon),
@@ -52,6 +62,6 @@ npm run switch -- "/path/to/this-bundle.switch.zip"
 
 The build downloads ScratchEverywhere ${metadata.scratchEverywhereRef} from its official repository, embeds the project and compiles a \`.nro\`. ScratchEverywhere automatically disables its main menu and loading screen for a bundled project.
 
-Requirements: Git and either Docker or the DevkitPro Switch toolchain with CMake. The resulting NRO uses the app name, version, and optional icon selected in the packager. ScratchEverywhere is licensed under LGPL-3.0; see its source and license at https://github.com/ScratchEverywhere/ScratchEverywhere/tree/${metadata.scratchEverywhereRef}.
+Requirements: Git and either Docker or the DevkitPro Switch toolchain with CMake. The resulting NRO uses the app name, author, version, and optional icon selected in the packager. Description is stored in bundle metadata. ScratchEverywhere is licensed under LGPL-3.0; see its source and license at https://github.com/ScratchEverywhere/ScratchEverywhere/tree/${metadata.scratchEverywhereRef}.
 `
 });
