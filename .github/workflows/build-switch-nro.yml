@@ -1,0 +1,95 @@
+name: Build Nintendo Switch NRO
+run-name: Build Switch NRO (${{ inputs.job_id }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Temporary build job identifier from the Switch relay
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - name: Check out the selected branch
+      uses: actions/checkout@v6
+
+    - name: Install Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: 24
+        cache: npm
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Download project bundle
+      env:
+        ANDROID_RELAY_URL: ${{ vars.ANDROID_RELAY_URL }}
+        SWITCH_RELAY_TOKEN: ${{ secrets.SWITCH_RELAY_TOKEN }}
+        JOB_ID: ${{ inputs.job_id }}
+      run: |
+        test -n "$ANDROID_RELAY_URL" || { echo "ANDROID_RELAY_URL is not configured"; exit 1; }
+        test -n "$SWITCH_RELAY_TOKEN" || { echo "SWITCH_RELAY_TOKEN is not configured"; exit 1; }
+        curl --fail --silent --show-error --retry 12 --retry-delay 5 \
+          --retry-max-time 90 --retry-all-errors --max-time 180 \
+          -H "Authorization: Bearer $SWITCH_RELAY_TOKEN" \
+          "$ANDROID_RELAY_URL/internal/switch/jobs/$JOB_ID/input" \
+          --output "$RUNNER_TEMP/project.switch.zip"
+
+    - name: Validate project bundle
+      run: |
+        if ! node tools/switch/relay/validate-bundle.js "$RUNNER_TEMP/project.switch.zip" \
+          > "$RUNNER_TEMP/validate.log" 2>&1; then
+          echo "The uploaded Switch project bundle is invalid."
+          exit 1
+        fi
+
+    - name: Build NRO
+      run: |
+        if ! npm run switch -- "$RUNNER_TEMP/project.switch.zip" \
+          --docker \
+          --work-dir "$RUNNER_TEMP/switch-build" \
+          --out "$RUNNER_TEMP/packager.nro" \
+          > "$RUNNER_TEMP/build.log" 2>&1; then
+          echo "The Nintendo Switch NRO build failed."
+          node tools/switch/relay/sanitize-build-log.js \
+            "$RUNNER_TEMP/build.log" \
+            "$RUNNER_TEMP/project.switch.zip"
+          exit 1
+        fi
+
+    - name: Upload NRO to the relay
+      env:
+        ANDROID_RELAY_URL: ${{ vars.ANDROID_RELAY_URL }}
+        SWITCH_RELAY_TOKEN: ${{ secrets.SWITCH_RELAY_TOKEN }}
+        JOB_ID: ${{ inputs.job_id }}
+      run: |
+        curl --fail --silent --show-error --max-time 180 \
+          -X POST \
+          -H "Authorization: Bearer $SWITCH_RELAY_TOKEN" \
+          -H "Content-Type: application/octet-stream" \
+          --data-binary @"$RUNNER_TEMP/packager.nro" \
+          "$ANDROID_RELAY_URL/internal/switch/jobs/$JOB_ID/result"
+
+    - name: Notify relay when the build fails
+      if: failure()
+      env:
+        ANDROID_RELAY_URL: ${{ vars.ANDROID_RELAY_URL }}
+        SWITCH_RELAY_TOKEN: ${{ secrets.SWITCH_RELAY_TOKEN }}
+        JOB_ID: ${{ inputs.job_id }}
+      run: |
+        if [ -n "$ANDROID_RELAY_URL" ] && [ -n "$SWITCH_RELAY_TOKEN" ]; then
+          curl --silent --show-error --max-time 15 \
+            -X POST \
+            -H "Authorization: Bearer $SWITCH_RELAY_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"message":"Nintendo Switch NRO build failed. The bundle may be incompatible or the build service may be unavailable."}' \
+            "$ANDROID_RELAY_URL/internal/switch/jobs/$JOB_ID/fail"
+        fi

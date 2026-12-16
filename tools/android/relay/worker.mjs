@@ -1,8 +1,30 @@
 const JOB_ID_PATTERN = /^[0-9a-f-]{36}$/;
 const MAX_UPLOAD_BYTES = 100_000_000;
+const DEFAULT_CHUNK_BYTES = 20 * 1024 * 1024;
+const JOB_TTL_SECONDS = 24 * 60 * 60;
+const KV_CACHE_TTL_SECONDS = 30;
 const JOB_PREFIX = 'jobs/';
 const ACTIVE_JOB_KEY = '_locks/android-apk-active.json';
+const ACTIVE_SWITCH_JOB_KEY = '_locks/switch-nro-active.json';
 const ACTIVE_JOB_TTL_MS = 60 * 60 * 1000;
+const BUILD_TYPES = {
+  android: {
+    label: 'APK',
+    artifact: 'apk',
+    contentType: 'application/vnd.android.package-archive',
+    lockKey: ACTIVE_JOB_KEY,
+    relayTokenName: 'ANDROID_RELAY_TOKEN',
+    githubTokenName: 'ANDROID_RELAY_GITHUB_TOKEN'
+  },
+  switch: {
+    label: 'Switch NRO',
+    artifact: 'nro',
+    contentType: 'application/octet-stream',
+    lockKey: ACTIVE_SWITCH_JOB_KEY,
+    relayTokenName: 'SWITCH_RELAY_TOKEN',
+    githubTokenName: 'SWITCH_RELAY_GITHUB_TOKEN'
+  }
+};
 
 class HttpError extends Error {
   constructor (status, message) {
@@ -29,6 +51,7 @@ const safeEqual = (left, right) => {
 };
 
 const jobKey = (jobId, name) => `${JOB_PREFIX}${jobId}/${name}`;
+const chunkKey = (jobId, type, index) => jobKey(jobId, `${type}/${index}`);
 
 const assertJobId = (jobId) => {
   if (!JOB_ID_PATTERN.test(jobId)) {
@@ -36,25 +59,30 @@ const assertJobId = (jobId) => {
   }
 };
 
-const getJob = async (bucket, jobId) => {
-  assertJobId(jobId);
-  const object = await bucket.get(jobKey(jobId, 'status.json'));
-  if (!object) {
-    throw new HttpError(404, 'Build job not found.');
-  }
-  return object.json();
+const putJson = async (namespace, key, value) => {
+  await namespace.put(key, JSON.stringify(value), {expirationTtl: JOB_TTL_SECONDS});
 };
 
-const updateJob = async (bucket, jobId, values) => {
-  const previous = await getJob(bucket, jobId);
-  const next = {...previous, ...values, updatedAt: Date.now()};
-  await bucket.put(jobKey(jobId, 'status.json'), JSON.stringify(next), {
-    httpMetadata: {contentType: 'application/json'}
+const getJob = async (namespace, jobId) => {
+  assertJobId(jobId);
+  const job = await namespace.get(jobKey(jobId, 'status.json'), {
+    type: 'json',
+    cacheTtl: KV_CACHE_TTL_SECONDS
   });
+  if (!job) {
+    throw new HttpError(503, 'Build information is still syncing. Please retry shortly.');
+  }
+  return job;
+};
+
+const updateJob = async (namespace, jobId, values) => {
+  const previous = await getJob(namespace, jobId);
+  const next = {...previous, ...values, updatedAt: Date.now()};
+  await putJson(namespace, jobKey(jobId, 'status.json'), next);
   return next;
 };
 
-const acquireJobLock = async (bucket, jobId) => {
+const acquireJobLock = async (namespace, jobId, lockKey = ACTIVE_JOB_KEY) => {
   const now = Date.now();
   const lock = {
     status: 'active',
@@ -62,47 +90,165 @@ const acquireJobLock = async (bucket, jobId) => {
     updatedAt: now,
     expiresAt: now + ACTIVE_JOB_TTL_MS
   };
-  const existing = await bucket.get(ACTIVE_JOB_KEY);
+  const existing = await namespace.get(lockKey, {
+    type: 'json',
+    cacheTtl: KV_CACHE_TTL_SECONDS
+  });
   if (!existing) {
-    return await bucket.put(ACTIVE_JOB_KEY, JSON.stringify(lock), {
-      onlyIf: {etagDoesNotMatch: '*'},
-      httpMetadata: {contentType: 'application/json'}
-    }) !== null;
+    await namespace.put(lockKey, JSON.stringify(lock), {expirationTtl: 60 * 60});
+    return true;
   }
 
-  const previous = await existing.json();
+  const previous = existing;
   if (previous.status === 'active' && previous.expiresAt > now) {
     return false;
   }
-  return await bucket.put(ACTIVE_JOB_KEY, JSON.stringify(lock), {
-    onlyIf: {etagMatches: existing.etag},
-    httpMetadata: {contentType: 'application/json'}
-  }) !== null;
+  await namespace.put(lockKey, JSON.stringify(lock), {expirationTtl: 60 * 60});
+  return true;
 };
 
-const releaseJobLock = async (bucket, jobId) => {
-  const existing = await bucket.get(ACTIVE_JOB_KEY);
+const releaseJobLock = async (namespace, jobId, lockKey = ACTIVE_JOB_KEY) => {
+  const existing = await namespace.get(lockKey, {
+    type: 'json',
+    cacheTtl: KV_CACHE_TTL_SECONDS
+  });
   if (!existing) {
     return;
   }
-  const previous = await existing.json();
-  if (previous.status !== 'active' || previous.jobId !== jobId) {
+  if (existing.status !== 'active' || existing.jobId !== jobId) {
     return;
   }
-  await bucket.put(ACTIVE_JOB_KEY, JSON.stringify({
+  await namespace.put(lockKey, JSON.stringify({
     status: 'released',
     releasedAt: Date.now()
-  }), {
-    onlyIf: {etagMatches: existing.etag},
-    httpMetadata: {contentType: 'application/json'}
+  }), {expirationTtl: 60 * 60});
+};
+
+const assertDeclaredSize = (request, maxUploadBytes) => {
+  const contentLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > maxUploadBytes) {
+    throw new HttpError(413, 'The upload exceeds the 100 MB limit.');
+  }
+};
+
+const createChunkStream = (reader, state, chunkBytes, maxBytes) => {
+  let chunkSize = 0;
+  return new ReadableStream({
+    async pull (controller) {
+      try {
+        if (chunkSize >= chunkBytes) {
+          controller.close();
+          return;
+        }
+        while (true) {
+          if (!state.current || state.offset >= state.current.byteLength) {
+            const next = await reader.read();
+            if (next.done) {
+              state.done = true;
+              controller.close();
+              return;
+            }
+            state.current = next.value;
+            state.offset = 0;
+            if (!state.current.byteLength) {
+              continue;
+            }
+          }
+          const length = Math.min(
+            state.current.byteLength - state.offset,
+            chunkBytes - chunkSize
+          );
+          if (state.total + length > maxBytes) {
+            controller.error(new HttpError(413, 'The upload exceeds the 100 MB limit.'));
+            return;
+          }
+          controller.enqueue(state.current.subarray(state.offset, state.offset + length));
+          state.offset += length;
+          state.total += length;
+          chunkSize += length;
+          return;
+        }
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    cancel (reason) {
+      return reader.cancel(reason);
+    }
   });
 };
 
-const assertDeclaredSize = (request) => {
-  const contentLength = Number(request.headers.get('content-length'));
-  if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES) {
-    throw new HttpError(413, 'The upload exceeds the 100 MB limit.');
+const storeFile = async (namespace, jobId, type, body, chunkBytes, maxBytes) => {
+  const reader = body.getReader();
+  const state = {total: 0, current: null, offset: 0, done: false};
+  let chunks = 0;
+  while (!state.done) {
+    const previousSize = state.total;
+    const key = chunkKey(jobId, type, chunks);
+    await namespace.put(key, createChunkStream(reader, state, chunkBytes, maxBytes), {
+      expirationTtl: JOB_TTL_SECONDS
+    });
+    if (state.total === previousSize) {
+      await namespace.delete(key);
+      break;
+    }
+    chunks++;
   }
+  if (!state.total) {
+    throw new HttpError(400, 'The uploaded file is empty.');
+  }
+  return {chunks, size: state.total};
+};
+
+const deleteFile = async (namespace, jobId, type, file) => {
+  if (!file) {
+    return;
+  }
+  const keys = Array.from({length: file.chunks}, (_, index) => chunkKey(jobId, type, index));
+  for (const key of keys) {
+    await namespace.delete(key);
+  }
+};
+
+const assertFileAvailable = async (namespace, jobId, type, file) => {
+  if (!file || !Number.isInteger(file.chunks) || file.chunks < 1 ||
+      !Number.isInteger(file.size) || file.size < 1 || file.size > MAX_UPLOAD_BYTES) {
+    throw new HttpError(503, 'The file is not available yet. Please retry shortly.');
+  }
+  for (let index = 0; index < file.chunks; index++) {
+    const value = await namespace.get(chunkKey(jobId, type, index), {
+      type: 'arrayBuffer',
+      cacheTtl: KV_CACHE_TTL_SECONDS
+    });
+    if (!value) {
+      throw new HttpError(503, 'The file is still syncing. Please retry shortly.');
+    }
+  }
+};
+
+const createFileStream = (namespace, jobId, type, file) => {
+  let index = 0;
+  return new ReadableStream({
+    async pull (controller) {
+      if (index >= file.chunks) {
+        controller.close();
+        return;
+      }
+      try {
+        const value = await namespace.get(chunkKey(jobId, type, index), {
+          type: 'arrayBuffer',
+          cacheTtl: KV_CACHE_TTL_SECONDS
+        });
+        if (!value) {
+          throw new Error('Stored file chunk is not available.');
+        }
+        controller.enqueue(new Uint8Array(value));
+        index++;
+      } catch (error) {
+        controller.error(error);
+      }
+    }
+  });
 };
 
 const readJson = async (request, limit = 4096) => {
@@ -153,204 +299,231 @@ const assertOrigin = (request, env, headers) => {
   headers.set('vary', 'Origin');
 };
 
-const assertRelayToken = (request, env) => {
+const assertRelayToken = (request, env, tokenName) => {
   const authorization = request.headers.get('authorization') || '';
   const suppliedToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-  if (!safeEqual(suppliedToken, env.ANDROID_RELAY_TOKEN)) {
+  if (!safeEqual(suppliedToken, env[tokenName])) {
     throw new HttpError(401, 'Unauthorized.');
   }
 };
 
 const contentType = (request) => (request.headers.get('content-type') || '').split(';')[0];
 
-export const createRelayWorker = (fetchImpl = globalThis.fetch) => ({
-  async fetch (request, env) {
-    const url = new URL(request.url);
-    const corsHeaders = new Headers();
+export const createRelayWorker = (fetchImpl = globalThis.fetch, options = {}) => {
+  const chunkBytes = options.chunkBytes ?? DEFAULT_CHUNK_BYTES;
+  const maxUploadBytes = options.maxUploadBytes ?? MAX_UPLOAD_BYTES;
+  return {
+    async fetch (request, env) {
+      const url = new URL(request.url);
+      const corsHeaders = new Headers();
 
-    try {
-      const jobMatch = /^\/api\/jobs\/([0-9a-f-]{36})(?:\/(apk))?$/.exec(url.pathname);
-      const internalMatch = /^\/internal\/jobs\/([0-9a-f-]{36})\/(input|result|fail)$/.exec(url.pathname);
+      try {
+        const jobMatch = /^\/api\/(switch\/)?jobs\/([0-9a-f-]{36})(?:\/(apk|nro))?$/.exec(url.pathname);
+        const internalMatch = /^\/internal\/(switch\/)?jobs\/([0-9a-f-]{36})\/(input|result|fail)$/.exec(url.pathname);
+        const createKind = url.pathname === '/api/jobs'
+          ? 'android'
+          : url.pathname === '/api/switch/jobs'
+            ? 'switch'
+            : null;
 
-      if (request.method === 'GET' && url.pathname === '/healthz') {
-        return jsonResponse(200, {status: 'ok'});
-      }
-
-      if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
-        assertOrigin(request, env, corsHeaders);
-        return new Response(null, {status: 204, headers: corsHeaders});
-      }
-
-      if (request.method === 'POST' && url.pathname === '/api/jobs') {
-        assertOrigin(request, env, corsHeaders);
-        if (!env.ANDROID_RELAY_TOKEN || !env.ANDROID_RELAY_GITHUB_TOKEN) {
-          throw new HttpError(503, 'The APK build service has not been configured.');
-        }
-        const rateLimit = await env.BUILD_RATE_LIMIT.limit({
-          key: request.headers.get('cf-connecting-ip') || 'unknown'
-        });
-        if (!rateLimit.success) {
-          throw new HttpError(429, 'Too many APK build requests. Please wait a minute and try again.');
-        }
-        if (contentType(request) !== 'application/zip') {
-          throw new HttpError(415, 'Upload the packaged project as an application/zip file.');
-        }
-        assertDeclaredSize(request);
-        if (!request.body) {
-          throw new HttpError(400, 'Request body is empty.');
+        if (request.method === 'GET' && url.pathname === '/healthz') {
+          return jsonResponse(200, {status: 'ok'});
         }
 
-        const jobId = crypto.randomUUID();
-        if (!await acquireJobLock(env.APK_JOBS, jobId)) {
-          throw new HttpError(429, 'An APK is already being built. Please wait for it to finish.');
+        if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
+          assertOrigin(request, env, corsHeaders);
+          return new Response(null, {status: 204, headers: corsHeaders});
         }
-        const inputKey = jobKey(jobId, 'input.zip');
-        try {
-          await env.APK_JOBS.put(inputKey, request.body, {
-            httpMetadata: {contentType: 'application/zip'}
+
+        if (request.method === 'POST' && createKind) {
+          const buildType = BUILD_TYPES[createKind];
+          assertOrigin(request, env, corsHeaders);
+          if (!env[buildType.relayTokenName] || !env[buildType.githubTokenName]) {
+            throw new HttpError(503, `The ${buildType.label} build service has not been configured.`);
+          }
+          const rateLimit = await env.BUILD_RATE_LIMIT.limit({
+            key: request.headers.get('cf-connecting-ip') || 'unknown'
           });
-          const now = Date.now();
-          await env.APK_JOBS.put(jobKey(jobId, 'status.json'), JSON.stringify({
-            status: 'queued',
-            createdAt: now,
-            updatedAt: now
-          }), {
-            httpMetadata: {contentType: 'application/json'}
-          });
-
-          const repository = env.ANDROID_RELAY_GITHUB_REPOSITORY || 'IamDanteDev/DantePackager';
-          const workflow = env.ANDROID_RELAY_GITHUB_WORKFLOW || 'build-android-apk.yml';
-          const ref = env.ANDROID_RELAY_GITHUB_REF || 'master';
-          try {
-            const response = await fetchImpl(
-              `https://api.github.com/repos/${repository}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
-              {
-                method: 'POST',
-                headers: {
-                  accept: 'application/vnd.github+json',
-                  authorization: `Bearer ${env.ANDROID_RELAY_GITHUB_TOKEN}`,
-                  'x-github-api-version': '2022-11-28',
-                  'user-agent': 'Dante-Packager-APK-Relay',
-                  'content-type': 'application/json'
-                },
-                body: JSON.stringify({ref, inputs: {job_id: jobId}})
-              }
-            );
-            if (!response.ok) {
-              throw new Error(`GitHub rejected the dispatch with HTTP ${response.status}.`);
-            }
-          } catch (error) {
-            console.error('[android-relay] workflow dispatch failed:', error.message);
-            await updateJob(env.APK_JOBS, jobId, {
-              status: 'failed',
-              message: 'Could not start the APK build. Please try again later.'
-            });
-            await env.APK_JOBS.delete(inputKey);
-            throw new HttpError(502, 'Could not start the APK build. Please try again later.');
+          if (!rateLimit.success) {
+            throw new HttpError(429, `Too many ${buildType.label} build requests. Please wait a minute and try again.`);
           }
-          return jsonResponse(202, {jobId, status: 'queued'}, corsHeaders);
-        } catch (error) {
-          try {
-            await env.APK_JOBS.delete(inputKey);
-          } catch (cleanupError) {
-            console.error('[android-relay] failed to remove an incomplete upload:', cleanupError);
+          if (contentType(request) !== 'application/zip') {
+            throw new HttpError(415, 'Upload the packaged project as an application/zip file.');
           }
-          await releaseJobLock(env.APK_JOBS, jobId);
-          throw error;
-        }
-      }
-
-      if (jobMatch && request.method === 'GET') {
-        assertOrigin(request, env, corsHeaders);
-        const job = await getJob(env.APK_JOBS, jobMatch[1]);
-        if (jobMatch[2] === 'apk') {
-          if (job.status !== 'complete') {
-            throw new HttpError(409, 'The APK is not ready yet.');
-          }
-          const apk = await env.APK_JOBS.get(jobKey(jobMatch[1], 'output.apk'));
-          if (!apk) {
-            throw new HttpError(404, 'The APK is no longer available.');
-          }
-          corsHeaders.set('content-type', 'application/vnd.android.package-archive');
-          corsHeaders.set('content-length', String(apk.size));
-          corsHeaders.set('content-disposition', 'attachment; filename="packager.apk"');
-          corsHeaders.set('cache-control', 'no-store');
-          return new Response(apk.body, {headers: corsHeaders});
-        }
-        return jsonResponse(200, {
-          status: job.status,
-          ...(job.message ? {message: job.message} : {})
-        }, corsHeaders);
-      }
-
-      if (internalMatch) {
-        assertRelayToken(request, env);
-        const jobId = internalMatch[1];
-        const operation = internalMatch[2];
-        const job = await getJob(env.APK_JOBS, jobId);
-
-        if (operation === 'input' && request.method === 'GET') {
-          if (!['queued', 'building'].includes(job.status)) {
-            throw new HttpError(409, 'This build job is no longer waiting for input.');
-          }
-          const input = await env.APK_JOBS.get(jobKey(jobId, 'input.zip'));
-          if (!input) {
-            throw new HttpError(404, 'Build input not found.');
-          }
-          await updateJob(env.APK_JOBS, jobId, {status: 'building'});
-          return new Response(input.body, {
-            headers: {
-              'content-type': 'application/zip',
-              'content-length': String(input.size),
-              'cache-control': 'no-store'
-            }
-          });
-        }
-
-        if (operation === 'result' && request.method === 'POST') {
-          if (!['queued', 'building'].includes(job.status)) {
-            throw new HttpError(409, 'This build job is no longer active.');
-          }
-          if (contentType(request) !== 'application/vnd.android.package-archive') {
-            throw new HttpError(415, 'Upload the generated APK.');
-          }
-          assertDeclaredSize(request);
+          assertDeclaredSize(request, maxUploadBytes);
           if (!request.body) {
             throw new HttpError(400, 'Request body is empty.');
           }
-          await env.APK_JOBS.put(jobKey(jobId, 'output.apk'), request.body, {
-            httpMetadata: {contentType: 'application/vnd.android.package-archive'}
-          });
-          await env.APK_JOBS.delete(jobKey(jobId, 'input.zip'));
-          await updateJob(env.APK_JOBS, jobId, {status: 'complete'});
-          await releaseJobLock(env.APK_JOBS, jobId);
-          return jsonResponse(200, {status: 'complete'});
-        }
 
-        if (operation === 'fail' && request.method === 'POST') {
-          if (['complete', 'failed'].includes(job.status)) {
-            throw new HttpError(409, 'This build job has already finished.');
+          const jobId = crypto.randomUUID();
+          if (!await acquireJobLock(env.APK_JOBS, jobId, buildType.lockKey)) {
+            throw new HttpError(429, `A ${buildType.label} is already being built. Please wait for it to finish.`);
           }
-          const body = await readJson(request);
-          const message = typeof body.message === 'string'
-            ? body.message.slice(0, 200)
-            : 'APK build failed.';
-          await updateJob(env.APK_JOBS, jobId, {status: 'failed', message});
-          await env.APK_JOBS.delete(jobKey(jobId, 'input.zip'));
-          await releaseJobLock(env.APK_JOBS, jobId);
-          return jsonResponse(200, {status: 'failed'});
-        }
-      }
+          let input;
+          try {
+            input = await storeFile(env.APK_JOBS, jobId, 'input', request.body, chunkBytes, maxUploadBytes);
+            const now = Date.now();
+            await putJson(env.APK_JOBS, jobKey(jobId, 'status.json'), {
+              kind: createKind,
+              status: 'queued',
+              createdAt: now,
+              updatedAt: now,
+              input
+            });
 
-      return jsonResponse(404, {message: 'Not found.'});
-    } catch (error) {
-      if (error instanceof HttpError) {
-        return jsonResponse(error.status, {message: error.message}, corsHeaders);
+            const repository = env.ANDROID_RELAY_GITHUB_REPOSITORY || 'IamDanteDev/DantePackager';
+            const workflow = createKind === 'switch'
+              ? (env.SWITCH_RELAY_GITHUB_WORKFLOW || 'build-switch-nro.yml')
+              : (env.ANDROID_RELAY_GITHUB_WORKFLOW || 'build-android-apk.yml');
+            const ref = createKind === 'switch'
+              ? (env.SWITCH_RELAY_GITHUB_REF || env.ANDROID_RELAY_GITHUB_REF || 'master')
+              : (env.ANDROID_RELAY_GITHUB_REF || 'master');
+            try {
+              const response = await fetchImpl(
+                `https://api.github.com/repos/${repository}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
+                {
+                  method: 'POST',
+                  headers: {
+                    accept: 'application/vnd.github+json',
+                    authorization: `Bearer ${env[buildType.githubTokenName]}`,
+                    'x-github-api-version': '2022-11-28',
+                    'user-agent': 'Dante-Packager-Build-Relay',
+                    'content-type': 'application/json'
+                  },
+                  body: JSON.stringify({ref, inputs: {job_id: jobId}})
+                }
+              );
+              if (!response.ok) {
+                throw new Error(`GitHub rejected the dispatch with HTTP ${response.status}.`);
+              }
+            } catch (error) {
+              console.error('[build-relay] workflow dispatch failed:', error.message);
+              await updateJob(env.APK_JOBS, jobId, {
+                status: 'failed',
+                message: `Could not start the ${buildType.label} build. Please try again later.`
+              });
+              throw new HttpError(502, `Could not start the ${buildType.label} build. Please try again later.`);
+            }
+            return jsonResponse(202, {jobId, status: 'queued'}, corsHeaders);
+          } catch (error) {
+            try {
+              await deleteFile(env.APK_JOBS, jobId, 'input', input);
+            } catch (cleanupError) {
+              console.error('[build-relay] failed to remove an incomplete upload:', cleanupError);
+            }
+            await releaseJobLock(env.APK_JOBS, jobId, buildType.lockKey);
+            throw error;
+          }
+        }
+
+        if (jobMatch && request.method === 'GET') {
+          assertOrigin(request, env, corsHeaders);
+          const kind = jobMatch[1] ? 'switch' : 'android';
+          const buildType = BUILD_TYPES[kind];
+          const jobId = jobMatch[2];
+          const job = await getJob(env.APK_JOBS, jobId);
+          if ((job.kind || 'android') !== kind) {
+            throw new HttpError(404, 'Build job not found.');
+          }
+          if (jobMatch[3]) {
+            if (jobMatch[3] !== buildType.artifact) {
+              throw new HttpError(404, 'Build artifact not found.');
+            }
+            if (job.status !== 'complete') {
+              throw new HttpError(409, `The ${buildType.label} is not ready yet.`);
+            }
+            const output = job.output;
+            await assertFileAvailable(env.APK_JOBS, jobId, 'output', output);
+            corsHeaders.set('content-type', buildType.contentType);
+            corsHeaders.set('content-length', String(output.size));
+            corsHeaders.set('content-disposition', `attachment; filename="packager.${buildType.artifact}"`);
+            corsHeaders.set('cache-control', 'no-store');
+            return new Response(createFileStream(env.APK_JOBS, jobId, 'output', output), {headers: corsHeaders});
+          }
+          return jsonResponse(200, {
+            status: job.status,
+            ...(job.message ? {message: job.message} : {})
+          }, corsHeaders);
+        }
+
+        if (internalMatch) {
+          const kind = internalMatch[1] ? 'switch' : 'android';
+          const buildType = BUILD_TYPES[kind];
+          assertRelayToken(request, env, buildType.relayTokenName);
+          const jobId = internalMatch[2];
+          const operation = internalMatch[3];
+          const job = await getJob(env.APK_JOBS, jobId);
+          if ((job.kind || 'android') !== kind) {
+            throw new HttpError(404, 'Build job not found.');
+          }
+
+          if (operation === 'input' && request.method === 'GET') {
+            if (!['queued', 'building'].includes(job.status)) {
+              throw new HttpError(409, 'This build job is no longer waiting for input.');
+            }
+            const input = job.input;
+            await assertFileAvailable(env.APK_JOBS, jobId, 'input', input);
+            await updateJob(env.APK_JOBS, jobId, {status: 'building'});
+            return new Response(createFileStream(env.APK_JOBS, jobId, 'input', input), {
+              headers: {
+                'content-type': 'application/zip',
+                'content-length': String(input.size),
+                'cache-control': 'no-store'
+              }
+            });
+          }
+
+          if (operation === 'result' && request.method === 'POST') {
+            if (!['queued', 'building'].includes(job.status)) {
+              throw new HttpError(409, 'This build job is no longer active.');
+            }
+            if (contentType(request) !== buildType.contentType) {
+              throw new HttpError(415, `Upload the generated ${buildType.label}.`);
+            }
+            assertDeclaredSize(request, maxUploadBytes);
+            if (!request.body) {
+              throw new HttpError(400, 'Request body is empty.');
+            }
+            const output = await storeFile(env.APK_JOBS, jobId, 'output', request.body, chunkBytes, maxUploadBytes);
+            await updateJob(env.APK_JOBS, jobId, {status: 'complete', output});
+            try {
+              await deleteFile(env.APK_JOBS, jobId, 'input', job.input);
+            } catch (error) {
+              console.error('[build-relay] failed to remove the completed input:', error);
+            }
+            await releaseJobLock(env.APK_JOBS, jobId, buildType.lockKey);
+            return jsonResponse(200, {status: 'complete'});
+          }
+
+          if (operation === 'fail' && request.method === 'POST') {
+            if (['complete', 'failed'].includes(job.status)) {
+              throw new HttpError(409, 'This build job has already finished.');
+            }
+            const body = await readJson(request);
+            const message = typeof body.message === 'string'
+              ? body.message.slice(0, 200)
+              : `${buildType.label} build failed.`;
+            await updateJob(env.APK_JOBS, jobId, {status: 'failed', message});
+            try {
+              await deleteFile(env.APK_JOBS, jobId, 'input', job.input);
+            } catch (error) {
+              console.error('[build-relay] failed to remove the failed input:', error);
+            }
+            await releaseJobLock(env.APK_JOBS, jobId, buildType.lockKey);
+            return jsonResponse(200, {status: 'failed'});
+          }
+        }
+
+        return jsonResponse(404, {message: 'Not found.'});
+      } catch (error) {
+        if (error instanceof HttpError) {
+          return jsonResponse(error.status, {message: error.message}, corsHeaders);
+        }
+        console.error('[build-relay] request failed:', error);
+        return jsonResponse(500, {message: 'The build service encountered an error.'}, corsHeaders);
       }
-      console.error('[android-relay] request failed:', error);
-      return jsonResponse(500, {message: 'The APK build service encountered an error.'}, corsHeaders);
     }
-  }
-});
+  };
+};
 
 export default createRelayWorker();

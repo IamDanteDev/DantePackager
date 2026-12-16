@@ -33,6 +33,7 @@ jobs:
       env:
         ENABLE_SERVICE_WORKER: "1"
         ANDROID_APK_BUILD_URL: ${{ vars.ANDROID_APK_BUILD_URL }}
+        SWITCH_NRO_BUILD_URL: ${{ vars.SWITCH_NRO_BUILD_URL }}
     - name: Build standalone
       run: |
         npm run build-standalone-prod

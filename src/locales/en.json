@@ -170,6 +170,12 @@
       "string": "Learn more",
       "developer_comment": "Hover text for '(?)' link to learn more about an option"
     },
+    "helpButton": {
+      "string": "Help"
+    },
+    "noteButton": {
+      "string": "Note"
+    },
     "runtimeOptions": {
       "string": "Runtime Options"
     },
@@ -182,20 +188,38 @@
     "framerate": {
       "string": "Framerate"
     },
+    "framerateHelp": {
+      "string": "Sets how often project scripts run each second. Most Scratch projects are designed for 30 FPS, so changing this may change game speed. 0 follows the display refresh rate and may pause while the tab is hidden."
+    },
     "interpolation": {
       "string": "Interpolation"
+    },
+    "interpolationHelp": {
+      "string": "Smooths sprite motion between frames without making scripts run faster. It can add slight input delay; avoid it for pen, 3D, raytracing, or laggy projects."
     },
     "highQualityPen": {
       "string": "High Quality Pen"
     },
+    "highQualityPenHelp": {
+      "string": "Renders pen drawings at higher resolution and avoids some coordinate rounding. It can significantly reduce performance, especially in fullscreen."
+    },
     "infiniteClones": {
       "string": "Infinite Clones"
+    },
+    "infiniteClonesHelp": {
+      "string": "Removes Scratch's 300-clone limit. Projects that rely on this limit may create too many clones or stop working correctly."
     },
     "removeFencing": {
       "string": "Remove Fencing"
     },
+    "removeFencingHelp": {
+      "string": "Lets sprites move offstage, grow or shrink beyond normal limits, and makes touching blocks work offstage. This may break some projects."
+    },
     "removeMiscLimits": {
       "string": "Remove Miscellaneous Limits"
+    },
+    "removeMiscLimitsHelp": {
+      "string": "Removes several smaller limits, including pen-size and pitch ranges, rounded mouse coordinates, and delays for sound or volume blocks. Project behavior may change."
     },
     "stage": {
       "string": "Stage",
@@ -205,6 +229,24 @@
       "string": "Custom Stage Size",
       "developer_comment": "Custom stage size option"
     },
+    "stageSizeHelp": {
+      "string": "Changes the default 480 × 360 stage dimensions. Many projects assume this size, so they may not display or work correctly with different dimensions."
+    },
+    "mobileLayout": {
+      "string": "Screen orientation presets"
+    },
+    "layoutClassic": {
+      "string": "Classic"
+    },
+    "layoutPortrait": {
+      "string": "Portrait"
+    },
+    "layoutLandscape": {
+      "string": "Landscape"
+    },
+    "mobileLayoutHelp": {
+      "string": "These presets set the stage proportions. Use the fullscreen control below to let players expand the game."
+    },
     "preserveRatio": {
       "string": "Preserve aspect ratio when resized (recommended)"
     },
@@ -213,6 +255,9 @@
     },
     "dynamicResize": {
       "string": "Dynamically resize size to match window size (experimental)"
+    },
+    "dynamicResizeHelp": {
+      "string": "Changes the stage's actual dimensions to match the window or fullscreen area. This is experimental; most projects are not designed to handle changing stage dimensions."
     },
     "username": {
       "string": "Username (each \"#\" gets replaced with a random number)"
@@ -261,6 +306,24 @@
       "string": "(Nothing)",
       "developer_comment": "Placeholder text for the 'Loading Screen Text' option"
     },
+    "startScreen": {
+      "string": "Start Screen"
+    },
+    "enableStartScreen": {
+      "string": "Customize the screen shown before the project starts"
+    },
+    "startScreenTitle": {
+      "string": "Title"
+    },
+    "startScreenButton": {
+      "string": "Button label"
+    },
+    "startScreenLogo": {
+      "string": "Logo or cover image"
+    },
+    "startScreenHelp": {
+      "string": "The project starts when the button is clicked. This takes priority over autoplay."
+    },
     "icon": {
       "string": "Page icon"
     },
@@ -289,6 +352,39 @@
     "colors": {
       "string": "Colors",
       "developer_comment": "Colors section header"
+    },
+    "themePresets": {
+      "string": "Color palettes"
+    },
+    "themeDefault": {
+      "string": "Default"
+    },
+    "themeMidnight": {
+      "string": "Midnight"
+    },
+    "themeOcean": {
+      "string": "Ocean"
+    },
+    "themeForest": {
+      "string": "Forest"
+    },
+    "themeSunset": {
+      "string": "Sunset"
+    },
+    "fontFamily": {
+      "string": "Player typography"
+    },
+    "fontSystem": {
+      "string": "System"
+    },
+    "fontRounded": {
+      "string": "Rounded"
+    },
+    "fontSerif": {
+      "string": "Serif"
+    },
+    "fontMonospace": {
+      "string": "Monospace"
     },
     "backgroundColor": {
       "string": "Background color"
@@ -392,15 +488,24 @@
       "string": "Advanced Options"
     },
     "advancedSummary": {
-      "string": "You probably don't want to change these. (Click to open)",
-      "developer_comment": "Text that can be clicked to expand the advanced options section."
+      "string": "You probably don't want to change these.",
+      "developer_comment": "Tooltip explaining the advanced options section."
+    },
+    "advancedSettingsDisclosure": {
+      "string": "Show advanced settings"
     },
     "specialCloudBehaviors": {
       "string": "Special cloud variable behaviors like HTMLifier",
       "developer_comment": "Do not translate 'HTMLifier'"
     },
+    "specialCloudBehaviorsHelp": {
+      "string": "Gives specially named cloud variables extra behaviors, such as reading the page URL, opening or redirecting links, or using the clipboard. These variables will not behave like normal synced cloud variables."
+    },
     "unsafeCloudBehaviors": {
       "string": "Additional unsafe special cloud behaviors"
+    },
+    "unsafeCloudBehaviorsHelp": {
+      "string": "Enables the ☁ eval cloud variable to execute JavaScript outside the project's sandbox, potentially giving it full control over your computer. Only enable this for projects you trust."
     },
     "unsafeCloudBehaviorsWarning": {
       "string": "Unsafe cloud behaviors allows the packaged project to execute arbitrary code outside of the \"sandbox\" that projects are typically executed in. Depending on the environment you're packaging for, this grants projects full control over your computer, including the ability to install viruses. If you do not trust the project you're packaging, please turn off this option.",
@@ -412,8 +517,14 @@
     "enableCompiler": {
       "string": "Enable Compiler"
     },
+    "enableCompilerHelp": {
+      "string": "Compiles scripts for faster runtime performance. Disable it only to debug compiler issues; most projects should keep it enabled."
+    },
     "warpTimer": {
       "string": "Warp Timer"
+    },
+    "warpTimerHelp": {
+      "string": "Detects long or infinite loops and slows the project down instead of letting it freeze. This can significantly reduce performance while a loop is stuck."
     },
     "projectId": {
       "string": "Project ID"
@@ -453,6 +564,13 @@
     "android": {
       "string": "Android application (APK project)",
       "developer_comment": "Environment that produces a Capacitor project used to build an Android APK."
+    },
+    "nintendoSwitch": {
+      "string": "Nintendo Switch (Homebrew)"
+    },
+    "switchHelp": {
+      "string": "Creates a local ScratchEverywhere build bundle. Only SB3 projects are supported; the bundled project starts directly without the main menu or loading screen.",
+      "developer_comment": "Tooltip describing the Nintendo Switch homebrew packaging option."
     },
     "androidInfo": {
       "string": "Android apps are packaged with Capacitor and include the project, app name, version, application ID and selected icon."
@@ -533,6 +651,42 @@
     },
     "applicationSettings": {
       "string": "Application Settings"
+    },
+    "switchAppSettings": {
+      "string": "Nintendo Switch app settings"
+    },
+    "switchAppName": {
+      "string": "App name shown in Homebrew Menu"
+    },
+    "switchAppIcon": {
+      "string": "Homebrew Menu app icon (optional)"
+    },
+    "switchBuildInfo": {
+      "string": "This downloads a build bundle, not the finished NRO. Build it locally with Docker or DevkitPro. For this target, only the app name, version, and icon are customizable."
+    },
+    "switchOnlineBuildInfo": {
+      "string": "When you select Package, the bundle is sent to a temporary relay and a GitHub Actions runner compiles and returns the NRO."
+    },
+    "switchBuildUploading": {
+      "string": "Uploading the Switch bundle to the build service..."
+    },
+    "switchBuildQueued": {
+      "string": "Waiting for a GitHub Actions runner..."
+    },
+    "switchBuildRunning": {
+      "string": "Compiling the Nintendo Switch NRO. This may take several minutes..."
+    },
+    "switchBuildDownloading": {
+      "string": "Downloading the finished NRO..."
+    },
+    "switchBuildTooLarge": {
+      "string": "The Switch bundle exceeds the 100 MB online-build limit. Download it and build locally."
+    },
+    "switchBuildFailed": {
+      "string": "The NRO build failed. You can download the bundle and build it locally."
+    },
+    "switchBuildTimeout": {
+      "string": "The NRO build took too long. You can download the bundle and build it locally."
     },
     "packageName": {
       "string": "Package name"

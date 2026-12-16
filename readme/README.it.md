@@ -2,15 +2,13 @@
   <img src="../static/DantePackagerLogo.svg" alt="Logo di Dante Packager" width="560">
 </p>
 
-<h1 align="center">Dante Packager</h1>
-
 <p align="center">
   Trasforma i progetti Scratch in siti web, archivi, app Android e programmi desktop.
 </p>
 
 <p align="center">
-  <a href="https://packager.turbowarp.org/"><img src="https://img.shields.io/badge/Apri%20Dante%20Packager-Usa%20l%27app-5b5bd6?style=for-the-badge" alt="Apri Dante Packager"></a>
-  <a href="https://github.com/TurboWarp/packager/releases"><img src="https://img.shields.io/badge/Versioni-Scarica-25292e?style=for-the-badge&logo=github" alt="Versioni su GitHub"></a>
+  <a href="https://iamdantedev.github.io/DantePackager/"><img src="https://img.shields.io/badge/Apri%20Dante%20Packager-Usa%20l%27app-5b5bd6?style=for-the-badge" alt="Apri Dante Packager"></a>
+  <a href="https://github.com/IamDanteDev/DantePackager/releases"><img src="https://img.shields.io/badge/Versioni-Scarica-25292e?style=for-the-badge&logo=github" alt="Versioni su GitHub"></a>
 </p>
 
 <p align="center">

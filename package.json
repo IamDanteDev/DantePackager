@@ -16,7 +16,8 @@
     "test": "node --test \"test/**/*.test.js\"",
     "prepublishOnly": "npm run test && npm run build-node-prod && node src/build/nodejs/update-readme.js node",
     "postpublish": "node src/build/nodejs/update-readme.js restore",
-    "android": "node tools/android/build-apk.js"
+    "android": "node tools/android/build-apk.js",
+    "switch": "node tools/switch/build-nro.js"
   },
   "author": "IamDanteDev",
   "homepage": "https://github.com/IamDanteDev/DantePackager#readme",

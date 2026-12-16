@@ -7,7 +7,6 @@
   import Section from './Section.svelte';
   import Button from '../p4/Button.svelte';
   import ImageInput from './ImageInput.svelte';
-  import LearnMore from './LearnMore.svelte';
   import ColorPicker from './ColorPicker.svelte';
   import Downloads from './Downloads.svelte';
   import writablePersistentStore from './persistent-store.js';
@@ -17,6 +16,7 @@
   import deepClone from './deep-clone.js';
   import Packager from '../packager/web/export.js';
   import {getAndroidAppId, getAndroidVersionCode} from '../packager/android.js';
+  import {getSwitchProjectMetadata} from '../packager/switch.js';
   import Task from './task.js';
   import downloadURL from './download-url.js';
   import {recursivelySerializeBlobs, recursivelyDeserializeBlobs} from './blob-serializer.js';
@@ -24,9 +24,22 @@
   import {readAsText} from '../common/readers.js';
   import merge from './merge.js';
   import DropArea from './DropArea.svelte';
+  import HelpTooltip from './HelpTooltip.svelte';
   import {APP_NAME} from '../packager/brand.js';
+  import androidIcon from './icons/android.png';
+  import fullscreenIcon from './icons/fullscreen.svg';
+  import greenFlagIcon from './icons/green-flag.png';
+  import htmlIcon from './icons/html.png';
+  import linuxIcon from './icons/linux.png';
+  import macosIcon from './icons/macos.png';
+  import nwjsIcon from './icons/nwjs.png';
+  import pauseIcon from './icons/pause.png';
+  import switchIcon from './icons/nintendo-switch.png';
+  import stopIcon from './icons/stop.svg';
+  import windowsIcon from './icons/windows.png';
 
   const ANDROID_APK_BUILD_URL = process.env.ANDROID_APK_BUILD_URL;
+  const SWITCH_NRO_BUILD_URL = process.env.SWITCH_NRO_BUILD_URL;
   const logPackager = (...args) => console.info('[DantePackager]', ...args);
 
   export let projectData;
@@ -79,16 +92,56 @@
   const loadingScreenImage = fileStore.writableFileStore(`PackagerOptions.loadingScreenImage.${projectData.uniqueId}`);
   $: $options.loadingScreen.image = $loadingScreenImage;
 
+  const startScreenImage = fileStore.writableFileStore(`PackagerOptions.startScreenImage.${projectData.uniqueId}`);
+  $: $options.startScreen.image = $startScreenImage;
+
   $: title = $options.app.windowTitle;
 
   $: androidAppId = getAndroidAppId($options.app.packageName);
   $: androidVersionCode = getAndroidVersionCode($options.app.version);
+
+  const getEnvironmentIcon = (target) => {
+    if (target === 'android') return androidIcon;
+    if (target === 'switch') return switchIcon;
+    if (target.startsWith('nwjs-')) return nwjsIcon;
+    if (target.includes('win')) return windowsIcon;
+    if (target.includes('mac')) return macosIcon;
+    if (target.includes('linux')) return linuxIcon;
+    return htmlIcon;
+  };
+
+  const setPalette = (background, foreground, accent) => {
+    $options.appearance.background = background;
+    $options.appearance.foreground = foreground;
+    $options.appearance.accent = accent;
+    $options = $options;
+  };
+
+  const setStageSize = (width, height) => {
+    $options.stageWidth = width;
+    $options.stageHeight = height;
+  };
+
+  const getCloudVariablesHelpKey = (mode) => {
+    switch (mode) {
+    case 'local':
+      return 'options.cloudVariables-local-help';
+    case '':
+      return 'options.cloudVariables-ignore-help';
+    case 'custom':
+      return 'options.cloudVariables-custom-help';
+    case 'ws':
+    default:
+      return 'options.cloudVariables-ws-help';
+    }
+  };
 
   const setOptions = (newOptions) => {
     $options = newOptions;
     $icon = $options.app.icon;
     $customCursorIcon = $options.cursor.custom;
     $loadingScreenImage = $options.loadingScreen.image;
+    $startScreenImage = $options.startScreen.image;
   };
 
   const otherEnvironmentsInitiallyOpen = ![
@@ -211,7 +264,7 @@
     signal.addEventListener('abort', onAbort, {once: true});
   });
 
-  const parseServiceResponse = async (response) => {
+  const parseServiceResponse = async (response, label) => {
     if (response.ok) {
       return response.json();
     }
@@ -222,35 +275,34 @@
     } catch (error) {
       message = '';
     }
-    throw new Error(message || `APK build service returned HTTP ${response.status}.`);
+    throw new Error(message || `${label} build service returned HTTP ${response.status}.`);
   };
 
-  const buildAndroidApk = async (task, packaged) => {
+  const buildRemoteArtifact = async (task, packaged, config) => {
     const controller = new AbortController();
     task.whenAbort(() => controller.abort());
-    const apiURL = ANDROID_APK_BUILD_URL.replace(/\/+$/, '');
     const signal = controller.signal;
     const buildStartedAt = Date.now();
-    const deadline = buildStartedAt + (30 * 60 * 1000);
+    const deadline = buildStartedAt + config.timeout;
 
-    if (packaged.blob.size > 100 * 1024 * 1024) {
-      throw new Error($_('options.androidBuildTooLarge'));
+    if (packaged.blob.size > config.maxUploadBytes) {
+      throw new Error(config.messages.tooLarge);
     }
 
-    logPackager('Uploading Android project bundle', {sizeBytes: packaged.blob.size});
+    logPackager(`Uploading ${config.label} build bundle`, {sizeBytes: packaged.blob.size});
     task.setProgress(0);
-    task.setProgressText($_('options.androidBuildUploading'));
-    const createResponse = await fetch(`${apiURL}/api/jobs`, {
+    task.setProgressText(config.messages.uploading);
+    const createResponse = await fetch(config.jobsURL, {
       method: 'POST',
       headers: {'Content-Type': 'application/zip'},
       body: packaged.blob,
       signal
     });
-    const {jobId} = await parseServiceResponse(createResponse);
+    const {jobId} = await parseServiceResponse(createResponse, config.label);
     if (typeof jobId !== 'string' || !/^[0-9a-f-]{36}$/.test(jobId)) {
-      throw new Error('The APK build service returned an invalid job ID.');
+      throw new Error(`The ${config.label} build service returned an invalid job ID.`);
     }
-    logPackager('Android build request accepted');
+    logPackager(`${config.label} build request accepted`);
 
     let lastBuildStatus = null;
     let lastBuildLogAt = buildStartedAt;
@@ -258,11 +310,11 @@
       await wait(4000, signal);
       const statusResponse = await fetchWithNetworkRetries(
         window.fetch.bind(window),
-        `${apiURL}/api/jobs/${jobId}`,
+        `${config.jobsURL}/${jobId}`,
         {signal},
         wait,
         (attempt, maxRetries) => logPackager(
-          `Android build status request failed; retrying (${attempt}/${maxRetries})`
+          `${config.label} build status request failed; retrying (${attempt}/${maxRetries})`
         )
       );
       if (statusResponse.status === 503) {
@@ -276,56 +328,95 @@
         }
         continue;
       }
-      const status = await parseServiceResponse(statusResponse);
+      const status = await parseServiceResponse(statusResponse, config.label);
       const now = Date.now();
       if (status.status !== lastBuildStatus) {
-        logPackager(`Android build status: ${status.status} (${Math.floor((now - buildStartedAt) / 1000)}s elapsed)`);
+        logPackager(`${config.label} build status: ${status.status} (${Math.floor((now - buildStartedAt) / 1000)}s elapsed)`);
         lastBuildStatus = status.status;
         lastBuildLogAt = now;
       } else if (now - lastBuildLogAt >= 30000) {
-        logPackager(`Android build still ${status.status} (${Math.floor((now - buildStartedAt) / 1000)}s elapsed)`);
+        logPackager(`${config.label} build still ${status.status} (${Math.floor((now - buildStartedAt) / 1000)}s elapsed)`);
         lastBuildLogAt = now;
       }
       if (status.status === 'failed') {
-        throw new Error(status.message || $_('options.androidBuildFailed'));
+        throw new Error(status.message || config.messages.failed);
       }
       if (status.status === 'complete') {
-        logPackager('Android build completed; downloading APK');
-        task.setProgressText($_('options.androidBuildDownloading'));
+        logPackager(`${config.label} build completed; downloading artifact`);
+        task.setProgressText(config.messages.downloading);
         let blob;
         for (let retry = 0; retry < 20; retry++) {
-          const apkResponse = await fetch(`${apiURL}/api/jobs/${jobId}/apk`, {signal});
-          if (apkResponse.ok) {
-            blob = await apkResponse.blob();
+          const artifactResponse = await fetch(`${config.jobsURL}/${jobId}/${config.artifact}`, {signal});
+          if (artifactResponse.ok) {
+            blob = await artifactResponse.blob();
             break;
           }
-          if (apkResponse.status !== 503 || retry === 19) {
-            await parseServiceResponse(apkResponse);
+          if (![409, 503].includes(artifactResponse.status) || retry === 19) {
+            await parseServiceResponse(artifactResponse, config.label);
           }
-          if (apkResponse.body) {
-            await apkResponse.body.cancel();
+          if (artifactResponse.body) {
+            await artifactResponse.body.cancel();
           }
           await wait(4000, signal);
         }
         if (!blob) {
-          throw new Error('The APK is still syncing. Please try again.');
+          throw new Error(`The ${config.label} is still syncing. Please try again.`);
         }
-        logPackager('APK downloaded', {sizeBytes: blob.size});
+        logPackager(`${config.label} downloaded`, {sizeBytes: blob.size});
         return {
           blob,
           url: URL.createObjectURL(blob),
-          filename: packaged.filename.replace(/\.capacitor\.zip$/i, '.apk')
+          filename: config.filename
         };
       }
       if (status.status === 'queued') {
-        task.setProgressText($_('options.androidBuildQueued'));
+        task.setProgressText(config.messages.queued);
       } else if (status.status === 'building') {
-        task.setProgressText($_('options.androidBuildRunning'));
+        task.setProgressText(config.messages.running);
       } else {
-        throw new Error('The APK build service returned an unknown job status.');
+        throw new Error(`The ${config.label} build service returned an unknown job status.`);
       }
     }
-    throw new Error($_('options.androidBuildTimeout'));
+    throw new Error(config.messages.timeout);
+  };
+
+  const buildAndroidApk = (task, packaged) => buildRemoteArtifact(task, packaged, {
+    jobsURL: `${ANDROID_APK_BUILD_URL.replace(/\/+$/, '')}/api/jobs`,
+    artifact: 'apk',
+    label: 'APK',
+    filename: packaged.filename.replace(/\.capacitor\.zip$/i, '.apk'),
+    maxUploadBytes: 100 * 1024 * 1024,
+    timeout: 30 * 60 * 1000,
+    messages: {
+      uploading: $_('options.androidBuildUploading'),
+      queued: $_('options.androidBuildQueued'),
+      running: $_('options.androidBuildRunning'),
+      downloading: $_('options.androidBuildDownloading'),
+      tooLarge: $_('options.androidBuildTooLarge'),
+      failed: $_('options.androidBuildFailed'),
+      timeout: $_('options.androidBuildTimeout')
+    }
+  });
+
+  const buildSwitchNro = (task, packaged, options) => {
+    const metadata = getSwitchProjectMetadata(options);
+    return buildRemoteArtifact(task, packaged, {
+      jobsURL: `${SWITCH_NRO_BUILD_URL.replace(/\/+$/, '')}/api/switch/jobs`,
+      artifact: 'nro',
+      label: 'Nintendo Switch NRO',
+      filename: `${metadata.outputName}.nro`,
+      maxUploadBytes: 100000000,
+      timeout: 70 * 60 * 1000,
+      messages: {
+        uploading: $_('options.switchBuildUploading'),
+        queued: $_('options.switchBuildQueued'),
+        running: $_('options.switchBuildRunning'),
+        downloading: $_('options.switchBuildDownloading'),
+        tooLarge: $_('options.switchBuildTooLarge'),
+        failed: $_('options.switchBuildFailed'),
+        timeout: $_('options.switchBuildTimeout')
+      }
+    });
   };
 
   const pack = async () => {
@@ -340,6 +431,15 @@
       } catch (error) {
         result = packaged;
         console.error('[DantePackager] Android APK build failed', error);
+        throw error;
+      }
+    } else if (optionsClone.target === 'switch' && SWITCH_NRO_BUILD_URL) {
+      try {
+        result = await task.do(buildSwitchNro(task, packaged, optionsClone));
+        URL.revokeObjectURL(packaged.url);
+      } catch (error) {
+        result = packaged;
+        console.error('[DantePackager] Nintendo Switch NRO build failed', error);
         throw error;
       }
     } else {
@@ -385,6 +485,7 @@
       $icon = null;
       $customCursorIcon = null;
       $loadingScreenImage = null;
+      $startScreenImage = null;
     }
   };
 
@@ -454,6 +555,15 @@
   .group {
     margin: 12px 0;
   }
+  .option-with-tooltip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .option-with-tooltip > .option {
+    flex: 1;
+    min-width: 0;
+  }
   p {
     margin: 8px 0;
   }
@@ -491,12 +601,38 @@
   .button {
     margin-right: 4px;
   }
+  .layout-presets, .theme-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .layout-presets button, .theme-presets button {
+    padding: 5px 9px;
+    font: inherit;
+    cursor: pointer;
+  }
+  .option-icon {
+    width: 18px;
+    height: 18px;
+    margin: 0 4px;
+    object-fit: contain;
+    vertical-align: middle;
+  }
+  .environment-icon {
+    width: 20px;
+    height: 20px;
+    margin: 0 6px;
+    object-fit: contain;
+    vertical-align: middle;
+  }
   .side-buttons {
     display: flex;
     margin-left: auto;
   }
 </style>
 
+{#if $options.target !== 'switch'}
 <Section
   accent="#FFAB19"
   reset={() => {
@@ -533,21 +669,21 @@
         {$_('options.framerate')}
         <input type="number" min="0" max="240" bind:value={$options.framerate}>
       </label>
-      <LearnMore slug="custom-fps" />
+      <HelpTooltip icon="!" text={$_('options.framerateHelp')} />
     </div>
     <div class="option">
       <label>
         <input type="checkbox" bind:checked={$options.interpolation}>
         {$_('options.interpolation')}
       </label>
-      <LearnMore slug="interpolation" />
+      <HelpTooltip icon="!" text={$_('options.interpolationHelp')} />
     </div>
     <div class="option">
       <label>
         <input type="checkbox" bind:checked={$options.highQualityPen}>
         {$_('options.highQualityPen')}
       </label>
-      <LearnMore slug="high-quality-pen" />
+      <HelpTooltip icon="!" text={$_('options.highQualityPenHelp')} />
     </div>
     <div class="option">
       <label>
@@ -556,7 +692,7 @@
         }}>
         {$_('options.infiniteClones')}
       </label>
-      <LearnMore slug="infinite-clones" />
+      <HelpTooltip icon="!" text={$_('options.infiniteClonesHelp')} />
     </div>
     <div class="option">
       <label>
@@ -565,7 +701,7 @@
         }}>
         {$_('options.removeFencing')}
       </label>
-      <LearnMore slug="remove-fencing" />
+      <HelpTooltip icon="!" text={$_('options.removeFencingHelp')} />
     </div>
     <div class="option">
       <label>
@@ -574,7 +710,7 @@
         }}>
         {$_('options.removeMiscLimits')}
       </label>
-      <LearnMore slug="remove-misc-limits" />
+      <HelpTooltip icon="!" text={$_('options.removeMiscLimitsHelp')} />
     </div>
     <label class="option">
       {$_('options.username')}
@@ -596,8 +732,19 @@
       <input type="number" min="1" max="4096" step="1" bind:value={$options.stageWidth}>
       &times;
       <input type="number" min="1" max="4096" step="1" bind:value={$options.stageHeight}>
-      <LearnMore slug="custom-stage-size" />
+      <HelpTooltip icon="!" text={$_('options.stageSizeHelp')} />
     </label>
+    <div class="group">
+      <span>
+        {$_('options.mobileLayout')}
+        <HelpTooltip text={$_('options.mobileLayoutHelp')} />
+      </span>
+      <div class="layout-presets">
+        <button type="button" on:click={() => setStageSize(480, 360)}>{$_('options.layoutClassic')}</button>
+        <button type="button" on:click={() => setStageSize(360, 640)}>{$_('options.layoutPortrait')}</button>
+        <button type="button" on:click={() => setStageSize(640, 360)}>{$_('options.layoutLandscape')}</button>
+      </div>
+    </div>
     <div class="group">
       <label class="option">
         <input type="radio" name="resize-mode" value="preserve-ratio" bind:group={$options.resizeMode}>
@@ -610,20 +757,24 @@
       <label class="option">
         <input type="radio" name="resize-mode" value="dynamic-resize" bind:group={$options.resizeMode}>
         {$_('options.dynamicResize')}
-        <LearnMore slug="packager/dynamic-stage-resize" />
+        <HelpTooltip icon="!" text={$_('options.dynamicResizeHelp')} />
       </label>
     </div>
   </div>
 </Section>
+{/if}
 
+{#if $options.target !== 'switch'}
 <Section
   accent="#9966FF"
   reset={() => {
     $icon = null;
     $loadingScreenImage = null;
+    $startScreenImage = null;
     resetOptions([
       'app.windowTitle',
       'loadingScreen',
+      'startScreen',
       'autoplay',
       'controls',
       'appearance',
@@ -668,35 +819,73 @@
       </label>
     {/if}
 
-    <h3>{$_('options.controls')}</h3>
-    <div class="group">
+    <h3>{$_('options.startScreen')}</h3>
+    <div class="option-with-tooltip">
       <label class="option">
-        <input type="checkbox" bind:checked={$options.autoplay}>
-        {$_('options.autoplay')}
+        <input type="checkbox" bind:checked={$options.startScreen.enabled}>
+        {$_('options.enableStartScreen')}
       </label>
-      {#if $options.autoplay}
-        {$_('options.autoplayHint')}
-      {/if}
+      <HelpTooltip text={$_('options.startScreenHelp')} />
+    </div>
+    {#if $options.startScreen.enabled}
+      <label class="option">
+        {$_('options.startScreenTitle')}
+        <input type="text" bind:value={$options.startScreen.title} placeholder={$options.app.windowTitle}>
+      </label>
+      <label class="option">
+        {$_('options.startScreenButton')}
+        <input type="text" bind:value={$options.startScreen.buttonText}>
+      </label>
+      <div class="option">
+        {$_('options.startScreenLogo')}
+        <ImageInput bind:file={$startScreenImage} previewSizes={[[64, 64], [32, 32]]} />
+      </div>
+    {/if}
+
+    <h3>
+      {$_('options.controls')}
+      <HelpTooltip text={$_('options.controlsHelp')} />
+    </h3>
+    <div class="group">
+      <div class="option-with-tooltip">
+        <label class="option">
+          <input type="checkbox" bind:checked={$options.autoplay}>
+          {$_('options.autoplay')}
+        </label>
+        <HelpTooltip icon="!" text={$_('options.autoplayHint')} />
+      </div>
     </div>
     <label class="option">
       <input type="checkbox" bind:checked={$options.controls.greenFlag.enabled}>
+      <img class="option-icon" src={greenFlagIcon} alt="" aria-hidden="true">
       {$_('options.showFlag')}
     </label>
     <label class="option">
       <input type="checkbox" bind:checked={$options.controls.stopAll.enabled}>
+      <img class="option-icon" src={stopIcon} alt="" aria-hidden="true">
       {$_('options.showStop')}
     </label>
     <label class="option">
       <input type="checkbox" bind:checked={$options.controls.pause.enabled}>
+      <img class="option-icon" src={pauseIcon} alt="" aria-hidden="true">
       {$_('options.showPause')}
     </label>
     <label class="option">
       <input type="checkbox" bind:checked={$options.controls.fullscreen.enabled}>
+      <img class="option-icon" src={fullscreenIcon} alt="" aria-hidden="true">
       {$_('options.showFullscreen')}
     </label>
-    <p>{$_('options.controlsHelp')}</p>
-
     <h3>{$_('options.colors')}</h3>
+    <div class="group">
+      <span>{$_('options.themePresets')}</span>
+      <div class="theme-presets">
+        <button type="button" on:click={() => setPalette(defaultOptions.appearance.background, defaultOptions.appearance.foreground, defaultOptions.appearance.accent)}>{$_('options.themeDefault')}</button>
+        <button type="button" on:click={() => setPalette('#171322', '#f5f1ff', '#9d78ff')}>{$_('options.themeMidnight')}</button>
+        <button type="button" on:click={() => setPalette('#071a2f', '#e8f7ff', '#0ea5e9')}>{$_('options.themeOcean')}</button>
+        <button type="button" on:click={() => setPalette('#10251c', '#eef7ed', '#65a30d')}>{$_('options.themeForest')}</button>
+        <button type="button" on:click={() => setPalette('#2b1220', '#fff0e8', '#fb7185')}>{$_('options.themeSunset')}</button>
+      </div>
+    </div>
     <!-- svelte-ignore a11y-label-has-associated-control -->
     <label class="option">
       <ColorPicker bind:value={$options.appearance.background} />
@@ -711,6 +900,15 @@
     <label class="option">
       <ColorPicker bind:value={$options.appearance.accent} />
       {$_('options.accentColor')}
+    </label>
+    <label class="option">
+      {$_('options.fontFamily')}
+      <select bind:value={$options.appearance.fontFamily}>
+        <option value="system">{$_('options.fontSystem')}</option>
+        <option value="rounded">{$_('options.fontRounded')}</option>
+        <option value="serif">{$_('options.fontSerif')}</option>
+        <option value="monospace">{$_('options.fontMonospace')}</option>
+      </select>
     </label>
 
     <h3>{$_('options.monitors')}</h3>
@@ -730,7 +928,9 @@
     </label>
   </div>
 </Section>
+{/if}
 
+{#if $options.target !== 'switch'}
 <Section
   accent="#4CBFE6"
   reset={() => {
@@ -759,8 +959,10 @@
     </div>
     {#if $options.cursor.type === 'custom'}
       <div in:slide|self class="option">
-        <ImageInput bind:file={$customCursorIcon} previewSizes={[[32, 32], [16, 16]]} />
-        <p>{$_('options.cursorHelp')}</p>
+        <div class="option-with-tooltip">
+          <ImageInput bind:file={$customCursorIcon} previewSizes={[[32, 32], [16, 16]]} />
+          <HelpTooltip icon="!" text={$_('options.cursorHelp')} />
+        </div>
         <label class="option">
           {$_('options.cursorCenter')}
           <!-- X: and Y: intentionally not translated -->
@@ -797,7 +999,9 @@
     </div>
   </div>
 </Section>
+{/if}
 
+{#if $options.target !== 'switch'}
 <Section
   accent="#FF8C1A"
   reset={cloudVariables.length === 0 ? null : () => {
@@ -807,30 +1011,41 @@
   }}
 >
   <div>
-    <h2>{$_('options.cloudVariables')}</h2>
+    <h2>
+      {$_('options.cloudVariables')}
+      {#if cloudVariables.length > 0}
+        <HelpTooltip text={$_('options.implicitCloudHint').replace('{cloud}', '☁')} />
+      {/if}
+    </h2>
 
     {#if cloudVariables.length > 0}
-      <label class="option">
-        {$_('options.mode')}
-        <select bind:value={$options.cloudVariables.mode}>
-          <option value="ws">{$_('options.cloudVariables-ws')}</option>
-          <option value="local">{$_('options.cloudVariables-local')}</option>
-          <option value="">{$_('options.cloudVariables-ignore')}</option>
-          <option value="custom">{$_('options.cloudVariables-custom')}</option>
-        </select>
-      </label>
+      <div class="option-with-tooltip">
+        <label class="option">
+          {$_('options.mode')}
+          <select bind:value={$options.cloudVariables.mode}>
+            <option value="ws">{$_('options.cloudVariables-ws')}</option>
+            <option value="local">{$_('options.cloudVariables-local')}</option>
+            <option value="">{$_('options.cloudVariables-ignore')}</option>
+            <option value="custom">{$_('options.cloudVariables-custom')}</option>
+          </select>
+        </label>
+        <HelpTooltip text={$_(getCloudVariablesHelpKey($options.cloudVariables.mode))} />
+      </div>
 
       {#if $options.cloudVariables.mode === "custom"}
         <div transition:fade|local>
           {#each cloudVariables as variable}
-            <label class="option">
-              <select bind:value={$options.cloudVariables.custom[variable]}>
-                <option value="ws">{$_('options.cloudVariables-ws')}</option>
-                <option value="local">{$_('options.cloudVariables-local')}</option>
-                <option value="">{$_('options.cloudVariables-ignore')}</option>
-              </select>
-              {variable}
-            </label>
+            <div class="option-with-tooltip">
+              <label class="option">
+                <select bind:value={$options.cloudVariables.custom[variable]}>
+                  <option value="ws">{$_('options.cloudVariables-ws')}</option>
+                  <option value="local">{$_('options.cloudVariables-local')}</option>
+                  <option value="">{$_('options.cloudVariables-ignore')}</option>
+                </select>
+                {variable}
+              </label>
+              <HelpTooltip text={$_(getCloudVariablesHelpKey($options.cloudVariables.custom[variable]))} />
+            </div>
           {/each}
         </div>
       {/if}
@@ -847,17 +1062,12 @@
         </div>
       {/if}
 
-      <p>{$_('options.cloudVariables-ws-help')}</p>
-      <p>{$_('options.cloudVariables-local-help')}</p>
-      <p>{$_('options.cloudVariables-ignore-help')}</p>
-      <p>{$_('options.cloudVariables-custom-help')}</p>
-
       <div class="option">
         <label>
           <input type="checkbox" bind:checked={$options.cloudVariables.specialCloudBehaviors}>
           {$_('options.specialCloudBehaviors')}
         </label>
-        <LearnMore slug="packager/special-cloud-behaviors" />
+        <HelpTooltip text={$_('options.specialCloudBehaviorsHelp')} />
       </div>
 
       <div class="option">
@@ -865,18 +1075,19 @@
           <input type="checkbox" bind:checked={$options.cloudVariables.unsafeCloudBehaviors}>
           {$_('options.unsafeCloudBehaviors')}
         </label>
-        <LearnMore slug="packager/special-cloud-behaviors#eval" />
+        <HelpTooltip icon="!" text={$_('options.unsafeCloudBehaviorsHelp')} />
       </div>
       {#if $options.cloudVariables.unsafeCloudBehaviors}
         <p class="warning">{$_('options.unsafeCloudBehaviorsWarning')}</p>
       {/if}
-      <p>{$_('options.implicitCloudHint').replace('{cloud}', '☁')}</p>
     {:else}
       <p>{$_('options.noCloudVariables')}</p>
     {/if}
   </div>
 </Section>
+{/if}
 
+{#if $options.target !== 'switch'}
 <Section
   accent="#FF6680"
   reset={() => {
@@ -890,23 +1101,26 @@
   }}
 >
   <div>
-    <h2>{$_('options.advancedOptions')}</h2>
+    <h2>
+      {$_('options.advancedOptions')}
+      <HelpTooltip icon="!" text={$_('options.advancedSummary')} />
+    </h2>
     <details open={advancedOptionsInitiallyOpen}>
-      <summary>{$_('options.advancedSummary')}</summary>
+      <summary>{$_('options.advancedSettingsDisclosure')}</summary>
 
       <div class="option">
         <label>
           <input type="checkbox" bind:checked={$options.compiler.enabled}>
           {$_('options.enableCompiler')}
         </label>
-        <LearnMore slug="disable-compiler" />
+        <HelpTooltip icon="!" text={$_('options.enableCompilerHelp')} />
       </div>
       <div class="option">
         <label>
           <input type="checkbox" bind:checked={$options.compiler.warpTimer}>
           {$_('options.warpTimer')}
         </label>
-        <LearnMore slug="warp-timer" />
+        <HelpTooltip icon="!" text={$_('options.warpTimerHelp')} />
       </div>
 
       <label class="option">
@@ -923,11 +1137,13 @@
         <textarea bind:value={$options.custom.js}></textarea>
       </label>
 
-      <label class="option">
-        {$_('options.projectId')}
-        <input type="text" bind:value={$options.projectId}>
-      </label>
-      <p>{$_('options.projectIdHelp')}</p>
+      <div class="option-with-tooltip">
+        <label class="option">
+          {$_('options.projectId')}
+          <input type="text" bind:value={$options.projectId}>
+        </label>
+        <HelpTooltip text={$_('options.projectIdHelp')} />
+      </div>
 
       <label class="option">
         <input type="checkbox" bind:checked={$options.packagedRuntime} />
@@ -943,6 +1159,7 @@
     </details>
   </div>
 </Section>
+{/if}
 
 <Section
   accent="#0FBD8C"
@@ -958,10 +1175,12 @@
     <div class="group">
       <label class="option">
         <input type="radio" name="environment" bind:group={$options.target} value="html">
+        <img class="environment-icon" src={getEnvironmentIcon('html')} alt="" aria-hidden="true">
         {$_('options.html')}
       </label>
       <label class="option">
         <input type="radio" name="environment" bind:group={$options.target} value="zip">
+        <img class="environment-icon" src={getEnvironmentIcon('zip')} alt="" aria-hidden="true">
         {$_('options.zip')}
       </label>
     </div>
@@ -969,50 +1188,68 @@
     <div class="group">
       <label class="option">
         <input type="radio" name="environment" bind:group={$options.target} value="electron-win32">
+        <img class="environment-icon" src={getEnvironmentIcon('electron-win32')} alt="" aria-hidden="true">
         {$_('options.application-win32').replace('{type}', 'Electron')}
       </label>
       <label class="option">
         <input type="radio" name="environment" bind:group={$options.target} value="webview-mac">
+        <img class="environment-icon" src={getEnvironmentIcon('webview-mac')} alt="" aria-hidden="true">
         {$_('options.application-mac').replace('{type}', 'WKWebView')}
       </label>
       <label class="option">
         <input type="radio" name="environment" bind:group={$options.target} value="electron-linux64">
+        <img class="environment-icon" src={getEnvironmentIcon('electron-linux64')} alt="" aria-hidden="true">
         {$_('options.application-linux64').replace('{type}', 'Electron')}
       </label>
       <label class="option">
         <input type="radio" name="environment" bind:group={$options.target} value="android">
+        <img class="environment-icon" src={getEnvironmentIcon('android')} alt="" aria-hidden="true">
         {$_('options.android')}
       </label>
     </div>
 
     <details open={otherEnvironmentsInitiallyOpen}>
-      <summary>{$_('options.otherEnvironments')}</summary>
-      <p>{$_('options.otherEnvironmentsHelp')}</p>
+    <summary>
+      {$_('options.otherEnvironments')}
+      <HelpTooltip icon="!" text={$_('options.otherEnvironmentsHelp')} />
+    </summary>
       <div class="group">
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="zip-one-asset">
+          <img class="environment-icon" src={getEnvironmentIcon('zip-one-asset')} alt="" aria-hidden="true">
           {$_('options.zip-one-asset')}
+        </label>
+        <label class="option">
+          <input type="radio" name="environment" bind:group={$options.target} value="switch" disabled={projectData.project.type !== 'sb3'}>
+          <img class="environment-icon" src={getEnvironmentIcon('switch')} alt="" aria-hidden="true">
+          {$_('options.nintendoSwitch')}
+          <HelpTooltip icon={projectData.project.type === 'sb3' ? '?' : '!'} text={$_('options.switchHelp')} />
         </label>
       </div>
       <div class="group">
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-win64">
+          <img class="environment-icon" src={getEnvironmentIcon('electron-win64')} alt="" aria-hidden="true">
           {$_('options.application-win64').replace('{type}', 'Electron')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-win-arm">
+          <img class="environment-icon" src={getEnvironmentIcon('electron-win-arm')} alt="" aria-hidden="true">
           {$_('options.application-win-arm').replace('{type}', 'Electron')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-mac">
+          <img class="environment-icon" src={getEnvironmentIcon('electron-mac')} alt="" aria-hidden="true">
           {$_('options.application-mac').replace('{type}', 'Electron')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-linux-arm32">
+          <img class="environment-icon" src={getEnvironmentIcon('electron-linux-arm32')} alt="" aria-hidden="true">
           {$_('options.application-linux-arm32').replace('{type}', 'Electron')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-linux-arm64">
+          <img class="environment-icon" src={getEnvironmentIcon('electron-linux-arm64')} alt="" aria-hidden="true">
           {$_('options.application-linux-arm64').replace('{type}', 'Electron')}
         </label>  
       </div>
@@ -1020,18 +1257,22 @@
       <div class="group">
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="nwjs-win32">
+          <img class="environment-icon" src={getEnvironmentIcon('nwjs-win32')} alt="" aria-hidden="true">
           {$_('options.application-win32').replace('{type}', 'NW.js')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="nwjs-win64">
+          <img class="environment-icon" src={getEnvironmentIcon('nwjs-win64')} alt="" aria-hidden="true">
           {$_('options.application-win64').replace('{type}', 'NW.js')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="nwjs-mac">
+          <img class="environment-icon" src={getEnvironmentIcon('nwjs-mac')} alt="" aria-hidden="true">
           {$_('options.application-mac').replace('{type}', 'NW.js')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="nwjs-linux-x64">
+          <img class="environment-icon" src={getEnvironmentIcon('nwjs-linux-x64')} alt="" aria-hidden="true">
           {$_('options.application-linux64').replace('{type}', 'NW.js')}
         </label>
       </div>
@@ -1044,6 +1285,14 @@
     <Section
       accent="#FF661A"
       reset={$options.target.startsWith('zip') ? null : () => {
+        if ($options.target === 'switch') {
+          $icon = null;
+          resetOptions([
+            'app.windowTitle',
+            'app.version'
+          ]);
+          return;
+        }
         resetOptions([
           'app.packageName',
           'app.windowMode',
@@ -1053,22 +1302,46 @@
       }}
     >
       <div>
-        {#if $options.target.startsWith('zip')}
-          <h2>Zip</h2>
-          <p>The zip environment is intended to be used for publishing to a website. Other uses such as sending your project to a friend over a chat app or email should use "Plain HTML" instead as zip will not work.</p>
-        {:else}
-          <h2>{$_('options.applicationSettings')}</h2>
+        {#if $options.target === 'switch'}
+          <h2>{$_('options.switchAppSettings')}</h2>
           <label class="option">
-            {$_('options.packageName')}
-            <input type="text" bind:value={$options.app.packageName} pattern="[\w \-]+" minlength="1">
+            {$_('options.switchAppName')}
+            <input type="text" bind:value={$options.app.windowTitle}>
           </label>
-          <p>{$_('options.packageNameHelp')}</p>
-
+          <div class="option">
+            {$_('options.switchAppIcon')}
+            <ImageInput bind:file={$icon} previewSizes={[[256, 256], [64, 64]]} />
+          </div>
           <label class="option">
             {$_('options.version')}
             <input type="text" class="version" bind:value={$options.app.version} pattern="\d+\.\d+\.\d+" placeholder="1.0.0" minlength="1">
           </label>
-          <p>{$_('options.versionHelp')}</p>
+          {#if SWITCH_NRO_BUILD_URL}
+            <p>{$_('options.switchOnlineBuildInfo')}</p>
+          {:else}
+            <p>{$_('options.switchBuildInfo')}</p>
+            <pre><code>npm run switch -- "mi-juego.switch.zip"</code></pre>
+          {/if}
+        {:else if $options.target.startsWith('zip')}
+          <h2>Zip</h2>
+          <p>The zip environment is intended to be used for publishing to a website. Other uses such as sending your project to a friend over a chat app or email should use "Plain HTML" instead as zip will not work.</p>
+        {:else}
+          <h2>{$_('options.applicationSettings')}</h2>
+          <div class="option-with-tooltip">
+            <label class="option">
+              {$_('options.packageName')}
+              <input type="text" bind:value={$options.app.packageName} pattern="[\w \-]+" minlength="1">
+            </label>
+            <HelpTooltip text={$_('options.packageNameHelp')} />
+          </div>
+
+          <div class="option-with-tooltip">
+            <label class="option">
+              {$_('options.version')}
+              <input type="text" class="version" bind:value={$options.app.version} pattern="\d+\.\d+\.\d+" placeholder="1.0.0" minlength="1">
+            </label>
+            <HelpTooltip icon="!" text={$_('options.versionHelp')} />
+          </div>
 
           {#if $options.target.includes('electron')}
             <label class="option">
@@ -1195,7 +1468,7 @@
   </div>
 {/if}
 
-{#if projectData.project.analysis.usesSteamworks}
+{#if projectData.project.analysis.usesSteamworks && $options.target !== 'switch'}
   <Section
     accent="#136C9F"
     reset={() => {

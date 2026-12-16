@@ -2,15 +2,13 @@
   <img src="../static/DantePackagerLogo.svg" alt="Dante Packager 标志" width="560">
 </p>
 
-<h1 align="center">Dante Packager</h1>
-
 <p align="center">
   将 Scratch 项目转换为网页、压缩包、Android 应用和桌面程序。
 </p>
 
 <p align="center">
-  <a href="https://packager.turbowarp.org/"><img src="https://img.shields.io/badge/打开%20Dante%20Packager-启动应用-5b5bd6?style=for-the-badge" alt="打开 Dante Packager"></a>
-  <a href="https://github.com/TurboWarp/packager/releases"><img src="https://img.shields.io/badge/版本-下载-25292e?style=for-the-badge&logo=github" alt="GitHub 版本"></a>
+  <a href="https://iamdantedev.github.io/DantePackager/"><img src="https://img.shields.io/badge/打开%20Dante%20Packager-启动应用-5b5bd6?style=for-the-badge" alt="打开 Dante Packager"></a>
+  <a href="https://github.com/IamDanteDev/DantePackager/releases"><img src="https://img.shields.io/badge/版本-下载-25292e?style=for-the-badge&logo=github" alt="GitHub 版本"></a>
 </p>
 
 <p align="center">

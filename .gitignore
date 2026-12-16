@@ -2,10 +2,10 @@ node_modules
 dist
 *.zip
 
-# Related to Node.js API and related demo scripts
+# Related to Nodejs API and related demo scripts xd
 demo_output*
 .packager-cache
 packaged-project
 
-# macOS
+# macOS (I don’t have a Mac, and neither you nor I want to see this file in this repository if you don’t have a Mac or macOS)
 .DS_Store

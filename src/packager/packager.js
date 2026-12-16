@@ -12,6 +12,12 @@ import {OutdatedPackagerError} from '../common/errors.js';
 import {darken} from './colors.js';
 import {Adapter} from './adapter.js';
 import {getAndroidProjectMetadata, generateAndroidProjectFiles} from './android.js';
+import {
+  SWITCH_ICON_FILE,
+  SWITCH_PROJECT_FILE,
+  generateSwitchProjectFiles,
+  getSwitchProjectMetadata
+} from './switch.js';
 import encodeBigString from './encode-big-string.js';
 
 const PROGRESS_LOADED_SCRIPTS = 0.1;
@@ -23,6 +29,13 @@ const PROGRESS_EXTRACTED_COMPRESSED = 0.98;
 // Used by environments that pass a project.json into loadProject() and fetch assets separately
 const PROGRESS_FETCHED_PROJECT_JSON = 0.2;
 const PROGRESS_FETCHED_ASSETS = 0.98;
+
+const APPEARANCE_FONT_FAMILIES = {
+  system: 'sans-serif',
+  rounded: '"Trebuchet MS", "Arial Rounded MT Bold", sans-serif',
+  serif: 'Georgia, serif',
+  monospace: 'monospace'
+};
 
 /**
  * JSON.stringify but it also escapes < so that it can't break out of an inline <script>
@@ -1056,6 +1069,42 @@ cd "$(dirname "$0")"
     return projectZip;
   }
 
+  async packageSwitch () {
+    if (this.project.type !== 'sb3') {
+      throw new Error('Nintendo Switch homebrew packaging only supports Scratch 3 (.sb3) projects.');
+    }
+
+    const metadata = getSwitchProjectMetadata(this.options);
+    const zip = new (await getJSZip())();
+    zip.file(SWITCH_PROJECT_FILE, this.project.arrayBuffer, {compression: 'STORE'});
+
+    if (metadata.hasCustomIcon) {
+      const icon = await Adapter.getAppIcon(this.options.app.icon);
+      zip.file(SWITCH_ICON_FILE, icon, {compression: 'STORE'});
+    }
+
+    for (const [path, contents] of Object.entries(generateSwitchProjectFiles(metadata))) {
+      zip.file(path, contents);
+    }
+
+    this.ensureNotAborted();
+    return {
+      data: await zip.generateAsync({
+        type: 'uint8array',
+        compression: 'DEFLATE',
+        platform: 'UNIX'
+      }, (meta) => {
+        this.dispatchEvent(new CustomEvent('zip-progress', {
+          detail: {
+            progress: meta.percent / 100
+          }
+        }));
+      }),
+      type: 'application/zip',
+      filename: `${metadata.outputName}.switch.zip`
+    };
+  }
+
   generateFilename (extension) {
     return `${this.options.app.windowTitle}.${extension}`;
   }
@@ -1288,8 +1337,26 @@ cd "$(dirname "$0")"
     }
     this.used = true;
     this.ensureNotAborted();
+    if (this.options.target === 'switch') {
+      return this.packageSwitch();
+    }
     await this.loadResources();
     this.ensureNotAborted();
+    const startScreen = this.options.startScreen || {
+      enabled: false,
+      title: '',
+      buttonText: '',
+      image: null
+    };
+    const launchScreenImage = startScreen.enabled && startScreen.image ?
+      await Adapter.readAsURL(startScreen.image, 'launch screen') :
+      null;
+    const launchScreenTitle = startScreen.title || this.options.app.windowTitle;
+    const launchScreenButtonText = startScreen.buttonText || 'Play';
+    const launchScreenAccessibleLabel = startScreen.enabled ? launchScreenButtonText : 'Click to start';
+    const fontFamily = Object.prototype.hasOwnProperty.call(APPEARANCE_FONT_FAMILIES, this.options.appearance.fontFamily) ?
+      APPEARANCE_FONT_FAMILIES[this.options.appearance.fontFamily] :
+      APPEARANCE_FONT_FAMILIES.system;
     const html = encodeBigString`<!DOCTYPE html>
 <!-- Created with ${WEBSITE} -->
 <html>
@@ -1302,7 +1369,7 @@ cd "$(dirname "$0")"
   <style>
     body {
       color: ${this.options.appearance.foreground};
-      font-family: sans-serif;
+      font-family: ${fontFamily};
       overflow: hidden;
       margin: 0;
       padding: 0;
@@ -1341,8 +1408,45 @@ cd "$(dirname "$0")"
       background-color: ${this.options.appearance.background};
     }
     #launch {
-      background-color: rgba(0, 0, 0, 0.7);
+      background-color: ${startScreen.enabled ? this.options.appearance.background : 'rgba(0, 0, 0, 0.7)'};
       cursor: pointer;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      appearance: none;
+      -webkit-appearance: none;
+      box-sizing: border-box;
+      padding: 0;
+    }
+    .launch-screen-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: min(90vw, 700px);
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    .launch-screen-image {
+      display: block;
+      max-width: min(70vw, 360px);
+      max-height: 45vh;
+      object-fit: contain;
+      margin-bottom: 24px;
+    }
+    .launch-screen-title {
+      display: block;
+      margin: 0 0 24px;
+      font-size: clamp(2rem, 6vw, 4rem);
+      overflow-wrap: anywhere;
+    }
+    .launch-screen-button {
+      display: inline-block;
+      padding: 0.75em 1.5em;
+      border-radius: 999px;
+      background: ${this.options.appearance.accent};
+      color: ${this.options.appearance.foreground};
+      font-size: 1.25rem;
+      font-weight: bold;
     }
     .green-flag {
       width: 80px;
@@ -1445,15 +1549,21 @@ cd "$(dirname "$0")"
 <body>
   <div id="app"></div>
 
-  <div id="launch" class="screen" hidden title="Click to start">
-    <div class="green-flag">
+  <button id="launch" class="screen" hidden type="button" title="${escapeXML(launchScreenAccessibleLabel)}" aria-label="${escapeXML(launchScreenAccessibleLabel)}">
+    ${startScreen.enabled ? `
+    <span class="launch-screen-content">
+      ${launchScreenImage ? `<img class="launch-screen-image" src="${launchScreenImage}" alt="">` : ''}
+      <span class="launch-screen-title" role="heading" aria-level="1">${escapeXML(launchScreenTitle)}</span>
+      <span class="launch-screen-button">${escapeXML(launchScreenButtonText)}</span>
+    </span>` : `
+    <span class="green-flag">
       <svg viewBox="0 0 16.63 17.5" width="42" height="44">
         <defs><style>.cls-1,.cls-2{fill:#4cbf56;stroke:#45993d;stroke-linecap:round;stroke-linejoin:round;}.cls-2{stroke-width:1.5px;}</style></defs>
         <path class="cls-1" d="M.75,2A6.44,6.44,0,0,1,8.44,2h0a6.44,6.44,0,0,0,7.69,0V12.4a6.44,6.44,0,0,1-7.69,0h0a6.44,6.44,0,0,0-7.69,0"/>
         <line class="cls-2" x1="0.75" y1="16.75" x2="0.75" y2="0.75"/>
       </svg>
-    </div>
-  </div>
+    </span>`}
+  </button>
 
   <div id="loading" class="screen">
     <noscript>Enable JavaScript</noscript>
@@ -1713,7 +1823,7 @@ cd "$(dirname "$0")"
       await scaffolding.loadProject(projectData);
       setProgress(1);
       loadingScreen.hidden = true;
-      if (${this.options.autoplay}) {
+      if (${this.options.autoplay && !startScreen.enabled}) {
         scaffolding.start();
       } else {
         launchScreen.hidden = false;
@@ -1832,7 +1942,14 @@ Packager.DEFAULT_OPTIONS = () => ({
   appearance: {
     background: '#000000',
     foreground: '#ffffff',
-    accent: ACCENT_COLOR
+    accent: ACCENT_COLOR,
+    fontFamily: 'system'
+  },
+  startScreen: {
+    enabled: false,
+    title: '',
+    buttonText: 'Play',
+    image: null
   },
   loadingScreen: {
     progressBar: true,

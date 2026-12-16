@@ -4,14 +4,16 @@ compatibility_date = "2026-12-14"
 workers_dev = true
 
 [vars]
-ANDROID_RELAY_ALLOWED_ORIGINS = "https://YOUR_SITE_ORIGIN"
+ANDROID_RELAY_ALLOWED_ORIGINS = "https://iamdantedev.github.io"
 ANDROID_RELAY_GITHUB_REPOSITORY = "IamDanteDev/DantePackager"
-ANDROID_RELAY_GITHUB_REF = "master"
+ANDROID_RELAY_GITHUB_REF = "feat/android-apk"
 ANDROID_RELAY_GITHUB_WORKFLOW = "build-android-apk.yml"
+SWITCH_RELAY_GITHUB_REF = "feat/android-apk"
+SWITCH_RELAY_GITHUB_WORKFLOW = "build-switch-nro.yml"
 
-[[r2_buckets]]
+[[kv_namespaces]]
 binding = "APK_JOBS"
-bucket_name = "dante-packager-apk-jobs"
+id = "7f401ca016534490a1e29929adc26ce7"
 
 [[ratelimits]]
 name = "BUILD_RATE_LIMIT"

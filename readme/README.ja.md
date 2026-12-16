@@ -2,15 +2,13 @@
   <img src="../static/DantePackagerLogo.svg" alt="Dante Packager のロゴ" width="560">
 </p>
 
-<h1 align="center">Dante Packager</h1>
-
 <p align="center">
   Scratch プロジェクトをウェブサイト、アーカイブ、Android アプリ、デスクトップアプリに変換します。
 </p>
 
 <p align="center">
-  <a href="https://packager.turbowarp.org/"><img src="https://img.shields.io/badge/Dante%20Packagerを開く-アプリを起動-5b5bd6?style=for-the-badge" alt="Dante Packager を開く"></a>
-  <a href="https://github.com/TurboWarp/packager/releases"><img src="https://img.shields.io/badge/リリース-ダウンロード-25292e?style=for-the-badge&logo=github" alt="GitHub リリース"></a>
+  <a href="https://iamdantedev.github.io/DantePackager/"><img src="https://img.shields.io/badge/Dante%20Packagerを開く-アプリを起動-5b5bd6?style=for-the-badge" alt="Dante Packager を開く"></a>
+  <a href="https://github.com/IamDanteDev/DantePackager/releases"><img src="https://img.shields.io/badge/リリース-ダウンロード-25292e?style=for-the-badge&logo=github" alt="GitHub リリース"></a>
 </p>
 
 <p align="center">

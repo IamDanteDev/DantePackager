@@ -2,15 +2,13 @@
   <img src="static/DantePackagerLogo.svg" alt="Dante Packager logo" width="560">
 </p>
 
-<h1 align="center">Dante Packager</h1>
-
 <p align="center">
   Turn Scratch projects into shareable websites, archives, Android apps, and desktop applications.
 </p>
 
 <p align="center">
-  <a href="https://packager.turbowarp.org/"><img src="https://img.shields.io/badge/Launch%20Packager-Open%20the%20app-5b5bd6?style=for-the-badge" alt="Launch Packager"></a>
-  <a href="https://github.com/TurboWarp/packager/releases"><img src="https://img.shields.io/badge/Releases-Download-25292e?style=for-the-badge&logo=github" alt="GitHub releases"></a>
+  <a href="https://iamdantedev.github.io/DantePackager/"><img src="https://img.shields.io/badge/Launch%20Packager-Open%20the%20app-5b5bd6?style=for-the-badge" alt="Launch Packager"></a>
+  <a href="https://github.com/IamDanteDev/DantePackager/releases"><img src="https://img.shields.io/badge/Releases-Download-25292e?style=for-the-badge&logo=github" alt="GitHub releases"></a>
 </p>
 
 <p align="center">
@@ -108,7 +106,7 @@ Set the environment variable `ENABLE_SERVICE_WORKER` to `1` to enable service wo
 
 ## Standalone builds
 
-The packager supports generating "standalone builds" that are single HTML files containing the entire packager. Large files such as Electron binaries will still be downloaded from a remote server as needed. You can download prebuilt standalone builds from [our GitHub releases](https://github.com/TurboWarp/packager/releases). These can be useful if our website is blocked or you don't have a reliable internet connection. Note that standalone builds do not contain an update checker, so do check on your own occasionally.
+The packager supports generating "standalone builds" that are single HTML files containing the entire packager. Large files such as Electron binaries will still be downloaded from a remote server as needed. You can download prebuilt standalone builds from [Dante Packager releases](https://github.com/IamDanteDev/DantePackager/releases). These can be useful if our website is blocked or you don't have a reliable internet connection. Note that standalone builds do not contain an update checker, so do check on your own occasionally.
 
 To make a production standalone build locally:
 
@@ -126,8 +124,9 @@ Capacitor project: `www/` holds the same web app as the "Zip" environment,
 `android-project.json` holds the metadata that the build script applies. The app
 name, version, application ID and launcher icon come from the options in the UI.
 
-A browser cannot run Gradle, so the website downloads `<name>.capacitor.zip`, not an
-APK. Compile it into an installable APK with Node.js:
+The website can download `<name>.capacitor.zip` for a local build, or build the APK
+online when the optional GitHub Actions relay is configured. Without that relay,
+compile the bundle into an installable APK with Node.js:
 
 ```
 npm run android -- "My Game.capacitor.zip"
@@ -154,6 +153,30 @@ without the Android SDK), `--title`, `--version`, `--app-id`, `--version-code`,
 `--icon` and `--out` override the metadata, and `--release` with `--keystore`,
 `--keystore-password` and `--key-alias` signs a release APK. Run
 `npm run android -- --help` for the complete list.
+
+For the optional online build, see the
+[Cloudflare Workers and KV relay setup](tools/android/relay/README.md).
+
+## Nintendo Switch homebrew (NRO)
+
+Choose the Nintendo Switch (Homebrew) environment for an SB3 project. When the
+online build relay is configured, Package builds and downloads the finished
+`.nro`. Otherwise, it downloads a `.switch.zip` bundle containing the project,
+app name, version and optional Homebrew Menu icon. The bundled project starts
+directly without the ScratchEverywhere menu or loading screen. There is no
+separate application ID in this NRO format.
+
+To compile a downloaded bundle locally from a Dante Packager checkout:
+
+```
+npm run switch -- "My Game.switch.zip"
+```
+
+The script downloads ScratchEverywhere 1.3, builds the `.nro`, and writes it to
+the current directory. It uses a configured DevkitPro Switch toolchain when
+available, otherwise it can build with Docker. Git is required for downloading
+the source; a full first build downloads dependencies and may take some time.
+Use `npm run switch -- --help` for the output and build-method options.
 
 ## Node.js module and API
 
