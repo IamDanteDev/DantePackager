@@ -178,6 +178,10 @@ const makeWebsite = () => ({
       patterns: [
         {
           from: 'static'
+        },
+        {
+          from: 'assets',
+          to: 'assets'
         }
       ]
     }),

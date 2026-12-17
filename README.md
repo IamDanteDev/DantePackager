@@ -178,6 +178,30 @@ available, otherwise it can build with Docker. Git is required for downloading
 the source; a full first build downloads dependencies and may take some time.
 Use `npm run switch -- --help` for the output and build-method options.
 
+## Desktop executables (experimental)
+
+The Neutralinojs (Windows x64 / Linux x64) and React (Windows x64 / Linux x64)
+environments generate a native executable bundle directly in the browser. The
+download contains a Neutralinojs host binary, a `resources.neu` ASAR archive with
+the packaged project, a README and license files. Unzip it and run the executable
+next to `resources.neu`.
+
+- Neutralino loads `index.html` from `resources.neu` with its local static server.
+- React loads a React loader which reads the project files from `project/` inside
+  the same archive. React is the host UI; the Scratch project runs as a web
+  document. It is not a compiled React application.
+
+Runtime requirements: Microsoft Edge WebView2 on Windows, or `libwebkit2gtk-4.0-37`
+/ `libwebkit2gtk-4.1-0` on Linux. These targets use a generic Neutralinojs binary
+with per-app configuration, not a custom-compiled build of each framework.
+
+Tauri targets remain project bundles: they include `www/` and build instructions,
+but do not produce a native executable themselves.
+
+The runtime is downloaded from `assets/` on this site (or GitHub Pages) and
+verified against the SHA-256 in `src/packager/large-assets.js`, the same way the
+Electron and NW.js runtimes are handled.
+
 ## Node.js module and API
 
 See [node-api-docs/README.md](node-api-docs/README.md) for Node.js API documentation.

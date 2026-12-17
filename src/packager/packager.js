@@ -19,6 +19,13 @@ import {
   getSwitchProjectMetadata
 } from './switch.js';
 import {parseDesktopFrameworkTarget, getDesktopFrameworkMetadata, generateDesktopFrameworkFiles} from './desktop-frameworks.js';
+import {
+  getDesktopExecutableMetadata,
+  generateNeutralinoConfig,
+  generateReactLoaderHTML,
+  generateExecutableReadme
+} from './desktop-executables.js';
+import {createAsar} from './asar.js';
 import encodeBigString from './encode-big-string.js';
 
 const PROGRESS_LOADED_SCRIPTS = 0.1;
@@ -118,6 +125,58 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`
+};
+
+const NEUTRALINO_LICENSE = {
+  title: 'Neutralinojs',
+  homepage: 'https://neutralino.js.org/',
+  license: `MIT License
+
+Copyright (c) 2018-2026 Neutralinojs contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`
+};
+
+const REACT_LICENSE = {
+  title: 'React',
+  homepage: 'https://react.dev/',
+  license: `MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`
 };
 
 const COPYRIGHT_HEADER = `/*!
@@ -1063,6 +1122,68 @@ cd "$(dirname "$0")"
     return zip;
   }
 
+  /**
+   * Produce a runnable Neutralinojs host with the packaged web app inside resources.neu.
+   * React targets use the same host with a React loader that reads project/ from the bundle.
+   * @param {import('@turbowarp/jszip')} projectZip
+   * @param {string} target
+   */
+  async addDesktopExecutable (projectZip, target) {
+    const metadata = getDesktopExecutableMetadata(this.options, target);
+    validatePackageName(metadata.packageName);
+
+    const buffer = await this.fetchLargeAsset(target, 'arraybuffer');
+    const runtimeZip = await (await getJSZip()).loadAsync(buffer);
+    const binaryFile = runtimeZip.file(metadata.binaryName);
+    if (!binaryFile) {
+      throw new Error(`Neutralinojs runtime is missing ${metadata.binaryName}`);
+    }
+
+    const entries = [{
+      path: 'neutralino.config.json',
+      data: `${JSON.stringify(generateNeutralinoConfig(metadata), null, 4)}\n`
+    }];
+
+    if (metadata.framework === 'react') {
+      entries.push({
+        path: 'react.production.min.js',
+        data: await this.fetchLargeAsset('react-umd', 'text')
+      });
+      entries.push({
+        path: 'react-dom.production.min.js',
+        data: await this.fetchLargeAsset('react-dom-umd', 'text')
+      });
+      entries.push({path: 'index.html', data: generateReactLoaderHTML(metadata)});
+    }
+
+    for (const path of Object.keys(projectZip.files)) {
+      entries.push({
+        path: metadata.framework === 'react' ? `project/${path}` : path,
+        data: await projectZip.file(path).async('uint8array')
+      });
+    }
+
+    const icon = await Adapter.getAppIcon(this.options.app.icon);
+    entries.push({path: 'icon.png', data: icon});
+
+    const resources = createAsar(entries);
+    this.ensureNotAborted();
+
+    const zip = new (await getJSZip());
+    const prefix = `${metadata.packageName}/`;
+    const options = metadata.os === 'windows' ? {} : {unixPermissions: 0o755};
+    zip.file(`${prefix}${metadata.executableName}`, await binaryFile.async('uint8array'), options);
+    zip.file(`${prefix}resources.neu`, resources);
+    zip.file(`${prefix}README.txt`, generateExecutableReadme(metadata));
+    zip.file(`${prefix}licenses.html`, generateChromiumLicenseHTML([
+      SELF_LICENSE,
+      SCRATCH_LICENSE,
+      NEUTRALINO_LICENSE,
+      ...(metadata.framework === 'react' ? [REACT_LICENSE] : [])
+    ]));
+    return zip;
+  }
+
   async addAndroid (projectZip) {
     const metadata = getAndroidProjectMetadata(this.options);
 
@@ -1879,6 +2000,8 @@ cd "$(dirname "$0")"
         zip = await this.addWebViewMac(zip);
       } else if (this.options.target === 'android') {
         zip = await this.addAndroid(zip);
+      } else if (/^(neutralino|react)-(win64|linux64)$/.test(this.options.target)) {
+        zip = await this.addDesktopExecutable(zip, this.options.target);
       } else if (parseDesktopFrameworkTarget(this.options.target)) {
         zip = await this.addDesktopFramework(zip, this.options.target);
       }

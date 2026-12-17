@@ -1,6 +1,7 @@
 node_modules
 dist
 *.zip
+!assets/*.zip
 
 # Related to Nodejs API and related demo scripts xd
 demo_output*
@@ -9,3 +10,6 @@ packaged-project
 
 # macOS (I don’t have a Mac, and neither you nor I want to see this file in this repository if you don’t have a Mac or macOS)
 .DS_Store
+
+.wrangler
+.atl

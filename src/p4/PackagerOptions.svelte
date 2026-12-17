@@ -118,6 +118,12 @@
     return htmlIcon;
   };
 
+  const getPlatformIcon = (target) => {
+    if (target.includes('win')) return windowsIcon;
+    if (target.includes('linux')) return linuxIcon;
+    return null;
+  };
+
   const setPalette = (background, foreground, accent) => {
     $options.appearance.background = background;
     $options.appearance.foreground = foreground;
@@ -633,6 +639,11 @@
     margin: 0 6px;
     object-fit: contain;
     vertical-align: middle;
+  }
+  .environment-icon.platform-icon {
+    width: 16px;
+    height: 16px;
+    margin-left: -3px;
   }
   .side-buttons {
     display: flex;
@@ -1197,6 +1208,7 @@
       <label class="option">
         <input type="radio" name="environment" bind:group={$options.target} value="electron-win32">
         <img class="environment-icon" src={getEnvironmentIcon('electron-win32')} alt="" aria-hidden="true">
+        <img class="environment-icon platform-icon" src={getPlatformIcon('electron-win32')} alt="" aria-hidden="true">
         {$_('options.application-win32').replace('{type}', 'Electron')}
       </label>
       <label class="option">
@@ -1207,6 +1219,7 @@
       <label class="option">
         <input type="radio" name="environment" bind:group={$options.target} value="electron-linux64">
         <img class="environment-icon" src={getEnvironmentIcon('electron-linux64')} alt="" aria-hidden="true">
+        <img class="environment-icon platform-icon" src={getPlatformIcon('electron-linux64')} alt="" aria-hidden="true">
         {$_('options.application-linux64').replace('{type}', 'Electron')}
       </label>
       <label class="option">
@@ -1238,11 +1251,13 @@
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-win64">
           <img class="environment-icon" src={getEnvironmentIcon('electron-win64')} alt="" aria-hidden="true">
+          <img class="environment-icon platform-icon" src={getPlatformIcon('electron-win64')} alt="" aria-hidden="true">
           {$_('options.application-win64').replace('{type}', 'Electron')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-win-arm">
           <img class="environment-icon" src={getEnvironmentIcon('electron-win-arm')} alt="" aria-hidden="true">
+          <img class="environment-icon platform-icon" src={getPlatformIcon('electron-win-arm')} alt="" aria-hidden="true">
           {$_('options.application-win-arm').replace('{type}', 'Electron')}
         </label>
         <label class="option">
@@ -1253,11 +1268,13 @@
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-linux-arm32">
           <img class="environment-icon" src={getEnvironmentIcon('electron-linux-arm32')} alt="" aria-hidden="true">
+          <img class="environment-icon platform-icon" src={getPlatformIcon('electron-linux-arm32')} alt="" aria-hidden="true">
           {$_('options.application-linux-arm32').replace('{type}', 'Electron')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="electron-linux-arm64">
           <img class="environment-icon" src={getEnvironmentIcon('electron-linux-arm64')} alt="" aria-hidden="true">
+          <img class="environment-icon platform-icon" src={getPlatformIcon('electron-linux-arm64')} alt="" aria-hidden="true">
           {$_('options.application-linux-arm64').replace('{type}', 'Electron')}
         </label>  
       </div>
@@ -1299,24 +1316,28 @@
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="neutralino-win64">
           <img class="environment-icon" src={getEnvironmentIcon('neutralino-win64')} alt="" aria-hidden="true">
-          {$_('options.experimentalDesktop').replace('{type}', 'Neutralinojs').replace('{platform}', 'Windows x64')}
+          <img class="environment-icon platform-icon" src={getPlatformIcon('neutralino-win64')} alt="" aria-hidden="true">
+          {$_('options.experimentalExecutable').replace('{type}', 'Neutralinojs').replace('{platform}', 'Windows x64')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="neutralino-linux64">
           <img class="environment-icon" src={getEnvironmentIcon('neutralino-linux64')} alt="" aria-hidden="true">
-          {$_('options.experimentalDesktop').replace('{type}', 'Neutralinojs').replace('{platform}', 'Linux x64')}
+          <img class="environment-icon platform-icon" src={getPlatformIcon('neutralino-linux64')} alt="" aria-hidden="true">
+          {$_('options.experimentalExecutable').replace('{type}', 'Neutralinojs').replace('{platform}', 'Linux x64')}
         </label>
       </div>
       <div class="group">
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="react-win64">
           <img class="environment-icon" src={getEnvironmentIcon('react-win64')} alt="" aria-hidden="true">
-          {$_('options.experimentalDesktop').replace('{type}', 'React').replace('{platform}', 'Windows x64')}
+          <img class="environment-icon platform-icon" src={getPlatformIcon('react-win64')} alt="" aria-hidden="true">
+          {$_('options.experimentalExecutable').replace('{type}', 'React').replace('{platform}', 'Windows x64')}
         </label>
         <label class="option">
           <input type="radio" name="environment" bind:group={$options.target} value="react-linux64">
           <img class="environment-icon" src={getEnvironmentIcon('react-linux64')} alt="" aria-hidden="true">
-          {$_('options.experimentalDesktop').replace('{type}', 'React').replace('{platform}', 'Linux x64')}
+          <img class="environment-icon platform-icon" src={getPlatformIcon('react-linux64')} alt="" aria-hidden="true">
+          {$_('options.experimentalExecutable').replace('{type}', 'React').replace('{platform}', 'Linux x64')}
         </label>
       </div>
     </details>

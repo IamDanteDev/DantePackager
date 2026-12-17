@@ -652,6 +652,9 @@
     "experimentalDesktop": {
       "string": "{type} {platform} (experimental bundle)"
     },
+    "experimentalExecutable": {
+      "string": "{type} {platform} (experimental executable)"
+    },
     "experimentalDesktopHelp": {
       "string": "Experimental: downloads a project bundle with your packaged web build and starter files. You build the native app locally with the framework toolchain."
     },

@@ -20,6 +20,20 @@ const externalFile = (name) => [
 
 const relativeScaffolding = (name) => `scaffolding/${name}`;
 
+// Hosted in this repository's assets/ folder and copied into dist/ at build time.
+// The relative URL works for the deployed site and the dev server; the absolute
+// URL is a fallback for standalone builds opened from the local filesystem.
+const danteAsset = (name) => [
+  `assets/${name}`,
+  `https://iamdantedev.github.io/DantePackager/assets/${name}`
+];
+
+const NEUTRALINO_RUNTIME = {
+  src: danteAsset('neutralinojs-v6.11.0.zip'),
+  sha256: '6f79cd5ade98a2c8bf0aefcf6f598d33ef8b7a3687fcabbe862f07ccec34c39e',
+  estimatedSize: 8030897
+};
+
 export default {
   'nwjs-win64': {
     src: externalFile('nwjs-v0.68.1-win-x64.zip'),
@@ -80,6 +94,20 @@ export default {
     src: externalFile('WebView-macos-7.zip'),
     sha256: 'fef0603a17df6dd976eb2aeb704aaec6d2666455089fbf3398becfaf5b29448b',
     estimatedSize: 3530149
+  },
+  'neutralino-win64': NEUTRALINO_RUNTIME,
+  'neutralino-linux64': NEUTRALINO_RUNTIME,
+  'react-win64': NEUTRALINO_RUNTIME,
+  'react-linux64': NEUTRALINO_RUNTIME,
+  'react-umd': {
+    src: danteAsset('react-18.3.1/react.production.min.js'),
+    sha256: 'd949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd',
+    estimatedSize: 10751
+  },
+  'react-dom-umd': {
+    src: danteAsset('react-18.3.1/react-dom.production.min.js'),
+    sha256: '35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d',
+    estimatedSize: 131835
   },
   'steamworks.js': {
     src: externalFile('steamworks.js-0.3.2.zip'),
