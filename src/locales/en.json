@@ -1,7 +1,7 @@
 {
   "p4": {
     "description1": {
-      "string": "Converts Scratch projects into HTML files, zip archives, Android APK projects, or executable programs for Windows, macOS, and Linux."
+      "string": "Converts Scratch projects into HTML files, ZIP archives, installable PWAs, Android APK projects, Nintendo Switch homebrew, or executable programs for Windows, macOS, and Linux."
     },
     "description2": {
       "string": "If you just want an easy way to embed a project into your website, you may be interested in {embedding}."
@@ -11,6 +11,9 @@
     },
     "description3": {
       "string": "Report bugs, give feedback, and suggest ideas {onScratch} or {onGitHub}."
+    },
+    "discord": {
+      "string": "Join the Discord server"
     },
     "disclaimer": {
       "string": "This site is not affiliated with Scratch, the Scratch Team, or the Scratch Foundation."

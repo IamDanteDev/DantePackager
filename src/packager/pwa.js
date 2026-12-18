@@ -59,6 +59,17 @@ export const resizeIcon = async (iconBuffer, size) => {
 
 const cleanText = (value) => String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
 
+const stableId = (value) => {
+  const input = String(value || '');
+  // FNV-1a 32-bit; stable across runs and environments.
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+};
+
 export const getPWAMetadata = (options) => {
   const pwaConfig = options.pwa || {};
   // PWA config takes precedence; falls back to app/HTML config when empty.
@@ -70,9 +81,10 @@ export const getPWAMetadata = (options) => {
     '#4c97ff';
   const backgroundColor = (options.appearance && cleanText(options.appearance.background)) || '#ffffff';
   const outputName = slugify(appName);
-  // Include projectId so two same-named apps on the same origin don't share a cache.
-  const projectKey = slugify(String(options.projectId || '')) || 'default';
-  const cachePrefix = `dante-pwa-${outputName}-${projectKey}-`;
+  // Stable hash of the original project identifier (not normalized name) to avoid collisions from
+  // slugify collapsing different/empty IDs. Prefix is keyed by project to clean old caches on rename.
+  const projectKey = stableId(options.projectId || '');
+  const cachePrefix = `dante-pwa-${projectKey}-`;
   return {
     appName,
     description,

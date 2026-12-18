@@ -179,6 +179,9 @@
           }}
         />
       </p>
+      <p>
+        <a href="https://discord.gg/RnpN7cQvfs">{$_('p4.discord')}</a>
+      </p>
       <p class="disclaimer">
         {$_('p4.disclaimer')}
       </p>

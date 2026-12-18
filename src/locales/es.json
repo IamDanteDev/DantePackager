@@ -207,9 +207,7 @@
         "variableColor": "Color de variable",
         "version": "Versión",
         "zip": "Zip (ideal para sitios web)",
-        "pwa": {
-            "string": "PWA (app web instalable, funciona sin conexión)"
-        },
+        "pwa": "PWA (app web instalable, funciona sin conexión)",
         "zip-one-asset": "Zip, combinar assets a un solo archivo (no recomendado)"
     },
     "p4": {
@@ -218,11 +216,12 @@
         "cannotAccessProject": "No se puede acceder al token del proyecto. Esto usualmente significa que el proyecto no está compartido, nunca existió, la ID es inválida, o su red está bloqueando turbowarp.org.",
         "cannotAccessProjectCaching": "Si el proyecto ha sido compartido recientemente, podría tardar algunos minutos para que este mensaje se vaya.",
         "close": "Cerrar",
-        "description1": "Convierte proyectos de Scratch a archivos HTML, zip, proyectos APK para Android o programas ejecutables para Windows, macOS y Linux.",
+        "description1": "Convierte proyectos de Scratch en archivos HTML, archivos ZIP, PWAs instalables, proyectos APK para Android, homebrew para Nintendo Switch o programas ejecutables para Windows, macOS y Linux.",
         "description2": "Si simplemente quiere una manera fácil de incrustar un proyecto en una página web, podría estar interesado en {embedding}.",
         "description2-embedding": "Embedido",
         "description3": "Reporte bugs, dé comentarios y sugiera ideas {onScratch} o {onGitHub}.",
         "description3-on": "en {brand}",
+        "discord": "Unite al servidor de Discord",
         "disclaimer": "Esta página web no está afiliada con Scratch, el Equipo de Scratch o la Fundación de Scratch.",
         "documentation": "Recursos adicionales y ayuda",
         "donate": "Donar",
