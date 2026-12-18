@@ -224,9 +224,10 @@ toolchain when available, otherwise Docker or Podman (the `devkitpro/devkita64`
 container image). Git is required for downloading the source; a full first
 build downloads dependencies and may take some time. The controller mapping is
 edited in the website with the on-screen controller editor (WASD and Retro
-presets, fully customizable); see `src/packager/switch-controls.js` for the
-Scratch key set and the runtime's swapped trigger names. Use
-`npm run switch -- --help` for the output and build-method options.
+presets, fully customizable); see [Switch controller mapping](readme/switch-controller-mapping.md)
+for the button conventions, the Scratch key set, and the runtime's swapped
+trigger names. Use `npm run switch -- --help` for the output and build-method
+options.
 
 ### WKWebView (macOS)
 
