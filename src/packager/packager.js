@@ -2066,7 +2066,8 @@ cd "$(dirname "$0")"
       return {
         data: await zip.generateAsync({
           type: 'uint8array',
-          compression: 'DEFLATE',
+          // STORE avoids main-thread DEFLATE freeze; project assets are already compressed.
+          compression: 'STORE',
           // Use UNIX permissions so that executable bits are properly set for macOS and Linux
           platform: 'UNIX'
         }, (meta) => {
