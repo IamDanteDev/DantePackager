@@ -23,6 +23,7 @@ const canvasToBlob = (canvas) => new Promise((resolve, reject) => {
 
 /**
  * Resize an icon ArrayBuffer (PNG) to the given size using a canvas.
+ * Preserves aspect ratio and pads with transparency (no deformation).
  * Returns a Promise<ArrayBuffer> of the resized PNG.
  */
 export const resizeIcon = async (iconBuffer, size) => {
@@ -42,7 +43,12 @@ export const resizeIcon = async (iconBuffer, size) => {
     if (!ctx) {
       throw new Error('Cannot get canvas rendering context for PWA icon');
     }
-    ctx.drawImage(image, 0, 0, size, size);
+    const scale = Math.min(size / image.width, size / image.height);
+    const drawWidth = Math.round(image.width * scale);
+    const drawHeight = Math.round(image.height * scale);
+    const offsetX = Math.round((size - drawWidth) / 2);
+    const offsetY = Math.round((size - drawHeight) / 2);
+    ctx.drawImage(image, offsetX, offsetY, drawWidth, drawHeight);
     const resizedBlob = await canvasToBlob(canvas);
     const buffer = await resizedBlob.arrayBuffer();
     return buffer;
@@ -51,22 +57,27 @@ export const resizeIcon = async (iconBuffer, size) => {
   }
 };
 
+const cleanText = (value) => String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+
 export const getPWAMetadata = (options) => {
   const pwaConfig = options.pwa || {};
   // PWA config takes precedence; falls back to app/HTML config when empty.
-  const appName = String(pwaConfig.name || options.app.windowTitle || '').trim() || APP_NAME;
-  const description = String(pwaConfig.description || options.app.description || '')
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .trim()
-    .slice(0, 512);
-  const themeColor = pwaConfig.themeColor ||
-    (options.appearance && options.appearance.accent) ||
+  // Trim before fallback so whitespace-only values don't block the fallback.
+  const appName = cleanText(pwaConfig.name) || cleanText(options.app.windowTitle) || APP_NAME;
+  const description = (cleanText(pwaConfig.description) || cleanText(options.app.description)).slice(0, 512);
+  const themeColor = cleanText(pwaConfig.themeColor) ||
+    (options.appearance && cleanText(options.appearance.accent)) ||
     '#4c97ff';
+  const backgroundColor = (options.appearance && cleanText(options.appearance.background)) || '#ffffff';
+  const outputName = slugify(appName);
   return {
     appName,
     description,
     themeColor,
-    outputName: slugify(appName),
+    backgroundColor,
+    outputName,
+    // Unique per-app cache name; prefix scopes deletion to caches owned by this PWA build.
+    cacheName: `dante-pwa-${outputName}-v1`,
     hasCustomIcon: Boolean(pwaConfig.icon) || Boolean(options.app.icon)
   };
 };
@@ -78,7 +89,7 @@ export const generatePWAManifest = (metadata) => {
     description: metadata.description,
     start_url: '.',
     display: 'standalone',
-    background_color: '#ffffff',
+    background_color: metadata.backgroundColor,
     theme_color: metadata.themeColor,
     icons: [
       {
@@ -98,9 +109,11 @@ export const generatePWAManifest = (metadata) => {
   return `${JSON.stringify(manifest, null, 2)}\n`;
 };
 
-export const generatePWAServiceWorker = () => {
+export const generatePWAServiceWorker = (metadata) => {
   // Cache-first service worker for the app shell.
-  const CACHE_NAME = 'pwa-app-shell-v1';
+  // Cache name is unique per app; activation only deletes caches belonging to this same app.
+  const CACHE_NAME = metadata.cacheName;
+  const CACHE_PREFIX = `dante-pwa-${metadata.outputName}-`;
   const APP_SHELL = [
     './',
     './index.html',
@@ -111,7 +124,8 @@ export const generatePWAServiceWorker = () => {
   ];
 
   return `// Service worker for ${APP_NAME} PWA build
-const CACHE_NAME = '${CACHE_NAME}';
+const CACHE_NAME = ${JSON.stringify(CACHE_NAME)};
+const CACHE_PREFIX = ${JSON.stringify(CACHE_PREFIX)};
 const APP_SHELL = ${JSON.stringify(APP_SHELL, null, 2)};
 
 self.addEventListener('install', (event) => {
@@ -124,7 +138,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
     )
   );
   self.clients.claim();

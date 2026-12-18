@@ -1,0 +1,70 @@
+name: Package Configuration Request
+description: Suggest new configuration options or improvements to existing settings.
+title: "[Configuration]: "
+labels:
+  - enhancement
+  - configuration
+body:
+  - type: dropdown
+    id: target-package
+    attributes:
+      label: Target Package
+      description: Which package format is this related to?
+      multiple: true
+      options:
+        - HTML
+        - ZIP
+        - PWA
+        - Android APK
+        - Android Project
+        - Windows
+        - macOS
+        - Linux
+        - Electron
+        - Neutralino
+        - React
+        - Nintendo Switch
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: current-configuration
+    attributes:
+      label: Current Configuration
+      description: Describe the existing setting or limitation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed-configuration
+    attributes:
+      label: Proposed Configuration
+      description: What new setting or modification would you like?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+      description: Explain how the configuration should work.
+    validations:
+      required: true
+
+  - type: input
+    id: suggested-default
+    attributes:
+      label: Suggested Default Value
+      description: If applicable, what should the default value be?
+      placeholder: e.g. enabled, #4c97ff, 30
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Screenshots, examples, or references.
+    validations:
+      required: false

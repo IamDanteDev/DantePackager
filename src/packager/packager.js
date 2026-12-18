@@ -1222,7 +1222,7 @@ cd "$(dirname "$0")"
 
     // Generate and add PWA manifest and service worker.
     projectZip.file(PWA_MANIFEST_FILE, generatePWAManifest(metadata));
-    projectZip.file(PWA_SW_FILE, generatePWAServiceWorker());
+    projectZip.file(PWA_SW_FILE, generatePWAServiceWorker(metadata));
 
     // Generate resized icons from the PWA icon if set, otherwise the app icon (or default).
     const iconSource = (this.options.pwa && this.options.pwa.icon) || this.options.app.icon;
@@ -1541,7 +1541,7 @@ cd "$(dirname "$0")"
   <title>${escapeXML(this.options.app.windowTitle)}</title>
   ${this.options.target === 'pwa' ? `
   <link rel="manifest" href="${PWA_MANIFEST_FILE}">
-  <meta name="theme-color" content="${this.options.appearance.accent}">
+  <meta name="theme-color" content="${escapeXML(getPWAMetadata(this.options).themeColor)}">
   <link rel="icon" href="${PWA_ICON_192}">
   <link rel="apple-touch-icon" href="${PWA_ICON_192}">
   ` : ''}

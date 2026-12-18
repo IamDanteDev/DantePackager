@@ -28,6 +28,24 @@
         "switchControlsHelp": "Haz clic en un botón de la imagen del mando para asignar la tecla que recibirá el juego al presionarlo. Solo se pueden usar teclas de Scratch (a-z, 0-9, flechas, espacio, enter).",
         "switchControlsKey": "Tecla para",
         "switchControlsUnmap": "Dejar este botón sin mapear",
+        "pwaSettings": {
+            "string": "Configuración de PWA"
+        },
+        "pwaSettingsHelp": {
+            "string": "Estas opciones personalizan cómo se ve tu proyecto cuando se instala como aplicación web progresiva. Dejá los campos vacíos para usar los valores de la configuración HTML/aplicación."
+        },
+        "pwaName": {
+            "string": "Nombre de la aplicación"
+        },
+        "pwaDescription": {
+            "string": "Descripción"
+        },
+        "pwaIcon": {
+            "string": "Ícono de la aplicación"
+        },
+        "pwaThemeColor": {
+            "string": "Color del tema"
+        },
         "androidAppId": "Identificador de la aplicación: {appId}",
         "androidBuildHelp": "Compila el APK desde una copia de este repositorio (se requieren Node.js 24+, JDK 21+ y el SDK de Android):",
         "androidInfo": "Las aplicaciones Android se preparan con Capacitor e incluyen el proyecto, el nombre de la aplicación, la versión, el identificador y el icono seleccionado.",
@@ -189,6 +207,9 @@
         "variableColor": "Color de variable",
         "version": "Versión",
         "zip": "Zip (ideal para sitios web)",
+        "pwa": {
+            "string": "PWA (app web instalable, funciona sin conexión)"
+        },
         "zip-one-asset": "Zip, combinar assets a un solo archivo (no recomendado)"
     },
     "p4": {

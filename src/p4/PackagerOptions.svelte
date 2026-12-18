@@ -306,10 +306,14 @@
     task.setProgress(0);
     task.setProgressText(config.messages.uploading);
     let createResponse;
+    let timedOut = false;
     try {
       // Add a per-request timeout so a hung relay cannot leave the page unresponsive.
       const requestController = new AbortController();
-      const requestTimeout = setTimeout(() => requestController.abort(), 120000);
+      const requestTimeout = setTimeout(() => {
+        timedOut = true;
+        requestController.abort();
+      }, 120000);
       const onTaskAbort = () => requestController.abort();
       signal.addEventListener('abort', onTaskAbort, {once: true});
       try {
@@ -334,6 +338,12 @@
     } catch (networkError) {
       if (signal.aborted) {
         throw networkError;
+      }
+      if (timedOut) {
+        throw new Error(
+          `The ${config.label} build service did not respond in time. ` +
+          `The build relay may be overloaded or unavailable. Please try again later.`
+        );
       }
       throw new Error(
         `Could not reach the ${config.label} build service. ` +
