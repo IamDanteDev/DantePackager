@@ -8,6 +8,7 @@
     getPresetControls,
     generateSwitchControlsFile
   } from '../packager/switch-controls.js';
+  import switchConsoleImage from './icons/switch-console.png';
 
   export let value; // Record<button, scratchKey>, mutated in place
 
@@ -40,20 +41,25 @@
     value = value;
   };
 
-  // Button positions on a 480x300 viewBox, Pro Controller layout.
+  // Button positions mapped onto the 1100x502 Switch console image.
+  // Joy-Con left: stick at ~(95,150), d-pad ~(95,265), minus ~(130,85), L3 ~(95,340)
+  // Joy-Con right: ABXY at ~(985,110-200), stick ~(985,275), plus ~(960,85), R3 ~(985,360)
+  // Screen center: ~(550,250) for reference
   const POSITIONS = {
-    zl: {x: 60, y: 30},
-    zr: {x: 420, y: 30},
-    l: {x: 60, y: 62},
-    r: {x: 420, y: 62},
-    lClick: {x: 105, y: 105},
-    lUp: {x: 105, y: 78}, lRight: {x: 132, y: 105}, lDown: {x: 105, y: 132}, lLeft: {x: 78, y: 105},
-    rClick: {x: 285, y: 195},
-    rUp: {x: 285, y: 168}, rRight: {x: 312, y: 195}, rDown: {x: 285, y: 222}, rLeft: {x: 258, y: 195},
-    minus: {x: 195, y: 60},
-    plus: {x: 285, y: 60},
-    up: {x: 195, y: 150}, down: {x: 195, y: 210}, left: {x: 165, y: 180}, right: {x: 225, y: 180},
-    y: {x: 390, y: 105}, x: {x: 360, y: 135}, b: {x: 390, y: 165}, a: {x: 420, y: 135}
+    // Left Joy-Con (blue)
+    minus: {x: 130, y: 85},
+    lClick: {x: 95, y: 340},
+    lUp: {x: 95, y: 230}, lRight: {x: 130, y: 265}, lDown: {x: 95, y: 300}, lLeft: {x: 60, y: 265},
+    // Right Joy-Con (red)
+    plus: {x: 960, y: 85},
+    y: {x: 950, y: 110}, x: {x: 985, y: 145}, b: {x: 950, y: 180}, a: {x: 1020, y: 145},
+    rClick: {x: 985, y: 360},
+    rUp: {x: 985, y: 240}, rRight: {x: 1020, y: 275}, rDown: {x: 985, y: 310}, rLeft: {x: 950, y: 275},
+    // Shoulder buttons (top edge, approximate)
+    zl: {x: 95, y: 30},
+    zr: {x: 985, y: 30},
+    l: {x: 95, y: 55},
+    r: {x: 985, y: 55}
   };
 
   const keyDisplay = (key) => key || '—';
@@ -69,47 +75,59 @@
     gap: 8px;
     margin-bottom: 8px;
   }
-  svg {
+  .console-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .console-image {
     display: block;
     width: 100%;
-    max-width: 480px;
     height: auto;
-    background: rgba(127, 127, 127, 0.08);
     border-radius: 8px;
   }
-  .body {
-    fill: rgba(127, 127, 127, 0.25);
-    stroke: rgba(127, 127, 127, 0.5);
-    stroke-width: 2;
+  svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
   .hit {
     cursor: pointer;
+    pointer-events: auto;
   }
   .hit circle, .hit rect {
-    fill: rgba(15, 189, 140, 0.25);
+    fill: rgba(15, 189, 140, 0.3);
     stroke: #0FBD8C;
-    stroke-width: 1.5;
-    transition: fill 0.1s;
+    stroke-width: 2;
+    transition: fill 0.15s;
   }
   .hit:hover circle, .hit:hover rect {
-    fill: rgba(15, 189, 140, 0.5);
+    fill: rgba(15, 189, 140, 0.6);
+    stroke-width: 3;
   }
   .hit.active circle, .hit.active rect {
-    fill: rgba(255, 171, 25, 0.6);
+    fill: rgba(255, 171, 25, 0.7);
     stroke: #FFAB19;
+    stroke-width: 3;
   }
   .hit text {
-    fill: currentColor;
-    font-size: 11px;
+    fill: white;
+    font-size: 18px;
+    font-weight: bold;
     font-family: inherit;
     text-anchor: middle;
     dominant-baseline: central;
     pointer-events: none;
     user-select: none;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
   }
   .hit .key-label {
-    font-size: 10px;
-    font-weight: bold;
+    font-size: 14px;
+    font-weight: normal;
   }
   .popup {
     margin-top: 8px;
@@ -170,35 +188,35 @@
     </label>
   </div>
 
-  <svg viewBox="0 0 480 300" role="group" aria-label={$_('options.switchControlsHelp')}>
-    <!-- Controller body -->
-    <path class="body" d="M 90 45
-      Q 60 45 55 75 L 40 165 Q 32 215 60 240 Q 85 262 115 245 L 165 215
-      Q 190 202 240 202 Q 290 202 315 215 L 365 245 Q 395 262 420 240
-      Q 448 215 440 165 L 425 75 Q 420 45 390 45
-      Q 330 40 240 40 Q 150 40 90 45 Z" />
-
-    {#each [...SWITCH_BUTTONS, ...SHOULDER_BUTTONS] as button (button)}
-      {@const pos = POSITIONS[button]}
-      {#if pos}
-        <g class="hit" class:active={activeButton === button}
-           on:click={() => activeButton = activeButton === button ? null : button}
-           role="button" tabindex="0"
-           on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activeButton = activeButton === button ? null : button; } }}
-           aria-label="{buttonLabel[button]}: {keyDisplay(value[button])}">
-          {#if button === 'l' || button === 'r' || button === 'zl' || button === 'zr'}
-            <rect x={pos.x - 16} y={pos.y - 11} width="32" height="22" rx="5" />
-          {:else if ['up', 'down', 'left', 'right'].includes(button)}
-            <rect x={pos.x - 13} y={pos.y - 13} width="26" height="26" rx="4" />
-          {:else}
-            <circle cx={pos.x} cy={pos.y} r="14" />
-          {/if}
-          <text x={pos.x} y={pos.y - 4}>{buttonLabel[button]}</text>
-          <text class="key-label" x={pos.x} y={pos.y + 8}>{keyDisplay(value[button])}</text>
-        </g>
-      {/if}
-    {/each}
-  </svg>
+  <div class="console-wrapper">
+    <img class="console-image" src={switchConsoleImage} alt="Nintendo Switch console with Joy-Con controllers" />
+    <svg viewBox="0 0 1100 502" role="group" aria-label={$_('options.switchControlsHelp')}>
+      {#each [...SWITCH_BUTTONS, ...SHOULDER_BUTTONS] as button (button)}
+        {@const pos = POSITIONS[button]}
+        {#if pos}
+          <g class="hit" class:active={activeButton === button}
+             on:click={() => activeButton = activeButton === button ? null : button}
+             role="button" tabindex="0"
+             on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activeButton = activeButton === button ? null : button; } }}
+             aria-label="{buttonLabel[button]}: {keyDisplay(value[button])}">
+            {#if button === 'l' || button === 'r' || button === 'zl' || button === 'zr'}
+              <rect x={pos.x - 24} y={pos.y - 16} width="48" height="32" rx="8" />
+            {:else if button === 'minus' || button === 'plus'}
+              <circle cx={pos.x} cy={pos.y} r="18" />
+            {:else if ['lUp', 'lRight', 'lDown', 'lLeft', 'rUp', 'rRight', 'rDown', 'rLeft'].includes(button)}
+              <circle cx={pos.x} cy={pos.y} r="20" />
+            {:else if ['y', 'x', 'b', 'a'].includes(button)}
+              <circle cx={pos.x} cy={pos.y} r="22" />
+            {:else}
+              <circle cx={pos.x} cy={pos.y} r="20" />
+            {/if}
+            <text x={pos.x} y={pos.y - 6}>{buttonLabel[button]}</text>
+            <text class="key-label" x={pos.x} y={pos.y + 10}>{keyDisplay(value[button])}</text>
+          </g>
+        {/if}
+      {/each}
+    </svg>
+  </div>
 
   {#if activeButton}
     <div class="popup">
