@@ -1224,8 +1224,9 @@ cd "$(dirname "$0")"
     projectZip.file(PWA_MANIFEST_FILE, generatePWAManifest(metadata));
     projectZip.file(PWA_SW_FILE, generatePWAServiceWorker());
 
-    // Generate resized icons from the app icon (or default).
-    const icon = await Adapter.getAppIcon(this.options.app.icon);
+    // Generate resized icons from the PWA icon if set, otherwise the app icon (or default).
+    const iconSource = (this.options.pwa && this.options.pwa.icon) || this.options.app.icon;
+    const icon = await Adapter.getAppIcon(iconSource);
     const icon192 = await resizeIcon(icon, 192);
     const icon512 = await resizeIcon(icon, 512);
     projectZip.file(PWA_ICON_192, icon192);
@@ -2187,6 +2188,12 @@ Packager.DEFAULT_OPTIONS = () => ({
     backgroundThrottling: false,
     author: '',
     description: ''
+  },
+  pwa: {
+    name: '',
+    description: '',
+    themeColor: '',
+    icon: null
   },
   chunks: {
     gamepad: false,

@@ -606,6 +606,24 @@
     "switchControlsUnmap": {
       "string": "Leave this button unmapped"
     },
+    "pwaSettings": {
+      "string": "PWA settings"
+    },
+    "pwaSettingsHelp": {
+      "string": "These settings customize how your project appears when installed as a progressive web app. Leave fields empty to use the values from your HTML/app settings."
+    },
+    "pwaName": {
+      "string": "App name"
+    },
+    "pwaDescription": {
+      "string": "Description"
+    },
+    "pwaIcon": {
+      "string": "App icon"
+    },
+    "pwaThemeColor": {
+      "string": "Theme color"
+    },
     "androidInfo": {
       "string": "Android apps are packaged with Capacitor and include the project, app name, version, application ID and selected icon."
     },

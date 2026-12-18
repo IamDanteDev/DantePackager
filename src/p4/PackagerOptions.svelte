@@ -96,6 +96,10 @@
   const startScreenImage = fileStore.writableFileStore(`PackagerOptions.startScreenImage.${projectData.uniqueId}`);
   $: $options.startScreen.image = $startScreenImage;
 
+  // PWA-specific icon, stored separately from the app icon.
+  const pwaIcon = fileStore.writableFileStore(`PackagerOptions.pwaIcon.${projectData.uniqueId}`);
+  $: $options.pwa.icon = $pwaIcon;
+
   // Switch controller mapping, per project. Stored as a plain object of
   // button -> Scratch key; see switch-controls.js.
   const switchControls = writablePersistentStore(`PackagerOptions.switchControls.${projectData.uniqueId}`, getPresetControls('default'));
@@ -1217,6 +1221,15 @@
           ]);
           return;
         }
+        if ($options.target === 'pwa') {
+          $pwaIcon = null;
+          resetOptions([
+            'pwa.name',
+            'pwa.description',
+            'pwa.themeColor'
+          ]);
+          return;
+        }
         resetOptions([
           'app.packageName',
           'app.windowMode',
@@ -1256,6 +1269,25 @@
             <p>{$_('options.switchBuildInfo')}</p>
             <pre><code>npm run switch -- "mi-juego.switch.zip"</code></pre>
           {/if}
+        {:else if $options.target === 'pwa'}
+          <h2>{$_('options.pwaSettings')}</h2>
+          <p>{$_('options.pwaSettingsHelp')}</p>
+          <label class="option">
+            {$_('options.pwaName')}
+            <input type="text" bind:value={$options.pwa.name} placeholder={$options.app.windowTitle}>
+          </label>
+          <label class="option">
+            {$_('options.pwaDescription')}
+            <input type="text" bind:value={$options.pwa.description} maxlength="512" placeholder={$options.app.description}>
+          </label>
+          <div class="option">
+            {$_('options.pwaIcon')}
+            <ImageInput bind:file={$pwaIcon} previewSizes={[[256, 256], [64, 64]]} />
+          </div>
+          <label class="option">
+            {$_('options.pwaThemeColor')}
+            <input type="color" bind:value={$options.pwa.themeColor}>
+          </label>
         {:else if $options.target.startsWith('zip')}
           <h2>Zip</h2>
           <p>The zip environment is intended to be used for publishing to a website. Other uses such as sending your project to a friend over a chat app or email should use "Plain HTML" instead as zip will not work.</p>

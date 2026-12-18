@@ -52,15 +52,22 @@ export const resizeIcon = async (iconBuffer, size) => {
 };
 
 export const getPWAMetadata = (options) => {
-  const appName = String(options.app.windowTitle || '').trim() || APP_NAME;
-  const description = String(options.app.description || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 512);
-  const themeColor = options.appearance && options.appearance.accent ? options.appearance.accent : '#4c97ff';
+  const pwaConfig = options.pwa || {};
+  // PWA config takes precedence; falls back to app/HTML config when empty.
+  const appName = String(pwaConfig.name || options.app.windowTitle || '').trim() || APP_NAME;
+  const description = String(pwaConfig.description || options.app.description || '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, 512);
+  const themeColor = pwaConfig.themeColor ||
+    (options.appearance && options.appearance.accent) ||
+    '#4c97ff';
   return {
     appName,
     description,
     themeColor,
     outputName: slugify(appName),
-    hasCustomIcon: Boolean(options.app.icon)
+    hasCustomIcon: Boolean(pwaConfig.icon) || Boolean(options.app.icon)
   };
 };
 
