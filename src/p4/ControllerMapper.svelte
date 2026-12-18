@@ -42,24 +42,23 @@
   };
 
   // Button positions mapped onto the 1100x502 Switch console image.
-  // Joy-Con left: stick at ~(95,150), d-pad ~(95,265), minus ~(130,85), L3 ~(95,340)
-  // Joy-Con right: ABXY at ~(985,110-200), stick ~(985,275), plus ~(960,85), R3 ~(985,360)
-  // Screen center: ~(550,250) for reference
+  // Joy-Con left (blue): stick top, d-pad bottom-left, minus top-right, L3 (square) bottom
+  // Joy-Con right (red): ABXY top, stick bottom, plus top-left, R3 (circle) bottom-left
   const POSITIONS = {
-    // Left Joy-Con (blue)
-    minus: {x: 130, y: 85},
-    lClick: {x: 95, y: 340},
-    lUp: {x: 95, y: 230}, lRight: {x: 130, y: 265}, lDown: {x: 95, y: 300}, lLeft: {x: 60, y: 265},
-    // Right Joy-Con (red)
-    plus: {x: 960, y: 85},
-    y: {x: 950, y: 110}, x: {x: 985, y: 145}, b: {x: 950, y: 180}, a: {x: 1020, y: 145},
-    rClick: {x: 985, y: 360},
-    rUp: {x: 985, y: 240}, rRight: {x: 1020, y: 275}, rDown: {x: 985, y: 310}, rLeft: {x: 950, y: 275},
-    // Shoulder buttons (top edge, approximate)
-    zl: {x: 95, y: 30},
-    zr: {x: 985, y: 30},
-    l: {x: 95, y: 55},
-    r: {x: 985, y: 55}
+    // Left Joy-Con (blue) - stick is ABOVE d-pad
+    lClick: {x: 95, y: 145},  // Stick (top)
+    lUp: {x: 95, y: 235}, lRight: {x: 130, y: 265}, lDown: {x: 95, y: 295}, lLeft: {x: 60, y: 265},  // D-pad (bottom)
+    minus: {x: 130, y: 85},   // Minus button (top-right of stick)
+    l: {x: 45, y: 45},        // L shoulder (top edge)
+    zl: {x: 45, y: 20},       // ZL (above L)
+    // Right Joy-Con (red) - ABXY is ABOVE stick
+    y: {x: 950, y: 110}, x: {x: 985, y: 145}, b: {x: 950, y: 180}, a: {x: 1020, y: 145},  // ABXY (top)
+    rClick: {x: 985, y: 275},  // Stick (bottom)
+    rUp: {x: 985, y: 245}, rRight: {x: 1015, y: 275}, rDown: {x: 985, y: 305}, rLeft: {x: 955, y: 275},
+    plus: {x: 960, y: 85},    // Plus button (top-left of ABXY)
+    r3: {x: 985, y: 360},     // R3 (circle, bottom-left)
+    r: {x: 1035, y: 45},      // R shoulder (top edge)
+    zr: {x: 1035, y: 20}      // ZR (above R)
   };
 
   const keyDisplay = (key) => key || '—';
@@ -203,6 +202,10 @@
               <rect x={pos.x - 24} y={pos.y - 16} width="48" height="32" rx="8" />
             {:else if button === 'minus' || button === 'plus'}
               <circle cx={pos.x} cy={pos.y} r="18" />
+            {:else if button === 'lClick'}
+              <circle cx={pos.x} cy={pos.y} r="28" />
+            {:else if button === 'rClick'}
+              <circle cx={pos.x} cy={pos.y} r="28" />
             {:else if ['lUp', 'lRight', 'lDown', 'lLeft', 'rUp', 'rRight', 'rDown', 'rLeft'].includes(button)}
               <circle cx={pos.x} cy={pos.y} r="20" />
             {:else if ['y', 'x', 'b', 'a'].includes(button)}
