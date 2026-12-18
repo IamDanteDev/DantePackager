@@ -567,6 +567,9 @@
     "zip": {
       "string": "Zip (ideal for websites)"
     },
+    "pwa": {
+      "string": "PWA (installable web app, works offline)"
+    },
     "zip-one-asset": {
       "string": "Zip, combine assets into single file (not recommended)"
     },

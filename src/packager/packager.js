@@ -20,6 +20,16 @@ import {
   getSwitchProjectMetadata
 } from './switch.js';
 import {generateSwitchControlsFile} from './switch-controls.js';
+import {
+  getPWAMetadata,
+  generatePWAManifest,
+  generatePWAServiceWorker,
+  resizeIcon,
+  PWA_MANIFEST_FILE,
+  PWA_SW_FILE,
+  PWA_ICON_192,
+  PWA_ICON_512
+} from './pwa.js';
 import {parseDesktopFrameworkTarget, getDesktopFrameworkMetadata, generateDesktopFrameworkFiles} from './desktop-frameworks.js';
 import {
   getDesktopExecutableMetadata,
@@ -1207,6 +1217,23 @@ cd "$(dirname "$0")"
     return projectZip;
   }
 
+  async addPWA (projectZip) {
+    const metadata = getPWAMetadata(this.options);
+
+    // Generate and add PWA manifest and service worker.
+    projectZip.file(PWA_MANIFEST_FILE, generatePWAManifest(metadata));
+    projectZip.file(PWA_SW_FILE, generatePWAServiceWorker());
+
+    // Generate resized icons from the app icon (or default).
+    const icon = await Adapter.getAppIcon(this.options.app.icon);
+    const icon192 = await resizeIcon(icon, 192);
+    const icon512 = await resizeIcon(icon, 512);
+    projectZip.file(PWA_ICON_192, icon192);
+    projectZip.file(PWA_ICON_512, icon512);
+
+    return projectZip;
+  }
+
   async packageSwitch () {
     if (this.project.type !== 'sb3') {
       throw new Error('Nintendo Switch homebrew packaging only supports Scratch 3 (.sb3) projects.');
@@ -1510,6 +1537,12 @@ cd "$(dirname "$0")"
   <!-- We only include this to explicitly loosen the CSP of various packager environments. It does not provide any security. -->
   <meta http-equiv="Content-Security-Policy" content="default-src * 'self' 'unsafe-inline' 'unsafe-eval' data: blob:">
   <title>${escapeXML(this.options.app.windowTitle)}</title>
+  ${this.options.target === 'pwa' ? `
+  <link rel="manifest" href="${PWA_MANIFEST_FILE}">
+  <meta name="theme-color" content="${this.options.appearance.accent}">
+  <link rel="icon" href="${PWA_ICON_192}">
+  <link rel="apple-touch-icon" href="${PWA_ICON_192}">
+  ` : ''}
   <style>
     body {
       color: ${this.options.appearance.foreground};
@@ -1980,6 +2013,17 @@ cd "$(dirname "$0")"
     };
     run().catch(handleError);
   </script>
+  ${this.options.target === 'pwa' ? `
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('${PWA_SW_FILE}').catch((err) => {
+          console.warn('Service worker registration failed:', err);
+        });
+      });
+    }
+  </script>
+  ` : ''}
 </body>
 </html>
 `;
@@ -2008,6 +2052,8 @@ cd "$(dirname "$0")"
         zip = await this.addWebViewMac(zip);
       } else if (this.options.target === 'android') {
         zip = await this.addAndroid(zip);
+      } else if (this.options.target === 'pwa') {
+        zip = await this.addPWA(zip);
       } else if (/^(neutralino|react)-(win64|linux64)$/.test(this.options.target)) {
         zip = await this.addDesktopExecutable(zip, this.options.target);
       } else if (parseDesktopFrameworkTarget(this.options.target)) {

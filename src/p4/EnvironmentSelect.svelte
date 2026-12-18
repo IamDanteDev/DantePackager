@@ -11,6 +11,7 @@
   import nwjsIcon from './icons/nwjs.png';
   import switchIcon from './icons/nintendo-switch.png';
   import windowsIcon from './icons/windows.png';
+  import pwaIcon from './icons/pwa.png';
   import electronLogo from './icons/ElectronLogo.png';
   import tauriLogo from './icons/TauriLogo.png';
   import neutralinoLogo from './icons/Neutralino.png';
@@ -23,6 +24,7 @@
   const getEnvironmentIcon = (target) => {
     if (target === 'android') return androidIcon;
     if (target === 'switch') return switchIcon;
+    if (target === 'pwa') return pwaIcon;
     if (target.startsWith('tauri-')) return tauriLogo;
     if (target.startsWith('neutralino-')) return neutralinoLogo;
     if (target.startsWith('react-')) return reactLogo;
@@ -95,6 +97,7 @@
   const otherEnvironmentsInitiallyOpen = ![
     'html',
     'zip',
+    'pwa',
     'switch',
     'webview-mac',
     'electron-win64',
@@ -196,6 +199,11 @@
         <input type="radio" name="environment" bind:group={$environmentTarget} value="zip" disabled={noProject}>
         <img class="environment-icon" src={getEnvironmentIcon('zip')} alt="" aria-hidden="true">
         {$_('options.zip')}
+      </label>
+      <label class="option">
+        <input type="radio" name="environment" bind:group={$environmentTarget} value="pwa" disabled={noProject}>
+        <img class="environment-icon" src={getEnvironmentIcon('pwa')} alt="" aria-hidden="true">
+        {$_('options.pwa')}
       </label>
     </div>
 
