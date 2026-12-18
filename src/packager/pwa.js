@@ -70,14 +70,18 @@ export const getPWAMetadata = (options) => {
     '#4c97ff';
   const backgroundColor = (options.appearance && cleanText(options.appearance.background)) || '#ffffff';
   const outputName = slugify(appName);
+  // Include projectId so two same-named apps on the same origin don't share a cache.
+  const projectKey = slugify(String(options.projectId || '')) || 'default';
+  const cachePrefix = `dante-pwa-${outputName}-${projectKey}-`;
   return {
     appName,
     description,
     themeColor,
     backgroundColor,
     outputName,
-    // Unique per-app cache name; prefix scopes deletion to caches owned by this PWA build.
-    cacheName: `dante-pwa-${outputName}-v1`,
+    // Unique per-app cache name; prefix scopes deletion to old caches of this same PWA build only.
+    cacheName: `${cachePrefix}v1`,
+    cachePrefix,
     hasCustomIcon: Boolean(pwaConfig.icon) || Boolean(options.app.icon)
   };
 };
@@ -111,9 +115,9 @@ export const generatePWAManifest = (metadata) => {
 
 export const generatePWAServiceWorker = (metadata) => {
   // Cache-first service worker for the app shell.
-  // Cache name is unique per app; activation only deletes caches belonging to this same app.
+  // Cache name is unique per app; activation only deletes old caches belonging to this same app.
   const CACHE_NAME = metadata.cacheName;
-  const CACHE_PREFIX = `dante-pwa-${metadata.outputName}-`;
+  const CACHE_PREFIX = metadata.cachePrefix || `dante-pwa-${metadata.outputName}-`;
   const APP_SHELL = [
     './',
     './index.html',
