@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://iamdantedev.github.io/DantePackager/sitemap.xml
