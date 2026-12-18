@@ -42,23 +42,32 @@
   };
 
   // Button positions mapped onto the 1100x502 Switch console image.
-  // Joy-Con left (blue): stick top, d-pad bottom-left, minus top-right, L3 (square) bottom
-  // Joy-Con right (red): ABXY top, stick bottom, plus top-left, R3 (circle) bottom-left
+  // Positions detected from the actual switch-console.png artwork.
+  // Left Joy-Con (blue): stick top, d-pad below, minus top-right, capture square bottom
+  // Right Joy-Con (red): ABXY diamond top, stick below, plus top-left, R3 circle bottom
   const POSITIONS = {
-    // Left Joy-Con (blue) - stick is ABOVE d-pad
-    lClick: {x: 95, y: 145},  // Stick (top)
-    lUp: {x: 95, y: 240}, lRight: {x: 125, y: 265}, lDown: {x: 95, y: 290}, lLeft: {x: 65, y: 265},  // D-pad (bottom)
-    minus: {x: 130, y: 85},   // Minus button (top-right of stick)
-    l: {x: 45, y: 45},        // L shoulder (top edge)
-    zl: {x: 45, y: 20},       // ZL (above L)
-    // Right Joy-Con (red) - ABXY in diamond: Y top-left, X top-right, B bottom-left, A bottom-right
-    y: {x: 950, y: 115}, x: {x: 1020, y: 115}, b: {x: 950, y: 175}, a: {x: 1020, y: 175},
-    rClick: {x: 985, y: 275},  // Stick (bottom)
-    rUp: {x: 985, y: 245}, rRight: {x: 1015, y: 275}, rDown: {x: 985, y: 305}, rLeft: {x: 955, y: 275},
-    plus: {x: 960, y: 85},    // Plus button (top-left of ABXY)
-    r3: {x: 985, y: 360},     // R3 (circle, bottom-left)
-    r: {x: 1035, y: 45},      // R shoulder (top edge)
-    zr: {x: 1035, y: 20}      // ZR (above R)
+    // Left Joy-Con (blue)
+    lClick: {x: 85, y: 147},     // Left stick (top, big circle)
+    lUp: {x: 84, y: 238},        // D-pad up
+    lLeft: {x: 49, y: 273},      // D-pad left
+    lRight: {x: 118, y: 273},    // D-pad right
+    lDown: {x: 84, y: 308},      // D-pad down
+    minus: {x: 127, y: 78},      // Minus button (top-right, dash)
+    l: {x: 60, y: 40},           // L shoulder (top edge of left joycon)
+    zl: {x: 60, y: 15},          // ZL (above L)
+    // Right Joy-Con (red) - ABXY diamond: Y top, X left, B right, A bottom
+    y: {x: 1004, y: 113},        // Y (top)
+    x: {x: 969, y: 148},         // X (left)
+    b: {x: 1039, y: 148},        // B (right)
+    a: {x: 1004, y: 182},        // A (bottom)
+    rClick: {x: 1003, y: 274},   // Right stick (big circle, center)
+    rUp: {x: 1003, y: 232},      // Right stick up (virtual direction, above stick)
+    rRight: {x: 1045, y: 274},   // Right stick right
+    rDown: {x: 1003, y: 316},    // Right stick down
+    rLeft: {x: 961, y: 274},     // Right stick left
+    plus: {x: 959, y: 77},       // Plus button (top-left, cross)
+    r: {x: 1020, y: 40},         // R shoulder (top edge of right joycon)
+    zr: {x: 1020, y: 15}         // ZR (above R)
   };
 
   const keyDisplay = (key) => key || '—';
@@ -205,9 +214,9 @@
             {:else if button === 'lClick'}
               <circle cx={pos.x} cy={pos.y} r="28" />
             {:else if button === 'rClick'}
-              <circle cx={pos.x} cy={pos.y} r="28" />
-            {:else if ['lUp', 'lRight', 'lDown', 'lLeft', 'rUp', 'rRight', 'rDown', 'rLeft'].includes(button)}
               <circle cx={pos.x} cy={pos.y} r="20" />
+            {:else if ['lUp', 'lRight', 'lDown', 'lLeft', 'rUp', 'rRight', 'rDown', 'rLeft'].includes(button)}
+              <circle cx={pos.x} cy={pos.y} r="16" />
             {:else if ['y', 'x', 'b', 'a'].includes(button)}
               <circle cx={pos.x} cy={pos.y} r="22" />
             {:else}
