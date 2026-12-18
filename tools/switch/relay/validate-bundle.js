@@ -7,6 +7,7 @@ import {
   SWITCH_ICON_FILE,
   SWITCH_METADATA_FILE,
   SWITCH_PROJECT_FILE,
+  SWITCH_CONTROLS_FILE,
   getSwitchProjectMetadata
 } from '../../../src/packager/switch.js';
 
@@ -18,6 +19,7 @@ const ALLOWED_ROOT_FILES = new Set([
   SWITCH_ICON_FILE,
   SWITCH_METADATA_FILE,
   SWITCH_PROJECT_FILE,
+  SWITCH_CONTROLS_FILE,
   'README-SWITCH.md'
 ]);
 

@@ -5,9 +5,11 @@
   import ComplexMessage from './ComplexMessage.svelte';
   import Section from './Section.svelte';
   import SelectProject from './SelectProject.svelte';
+  import EnvironmentSelect from './EnvironmentSelect.svelte';
   import SelectLocale from './SelectLocale.svelte';
   import SelectTheme from './SelectTheme.svelte';
   import Progress from './Progress.svelte';
+  import Console from './Console.svelte';
   import Modals from './Modals.svelte';
   import News from './News.svelte';
   import {progress, theme, error} from './stores.js';
@@ -189,6 +191,9 @@
 
   {#if isSupported}
     <SelectProject bind:projectData />
+    {#if !projectData}
+      <EnvironmentSelect noProject />
+    {/if}
   {:else}
     <Section accent="#4C97FF">
       <h2>{$_('p4.browserNotSupported')}</h2>
@@ -221,6 +226,10 @@
     <Section center>
       <Progress progress={$progress.progress} text={$progress.text} />
     </Section>
+  {/if}
+
+  {#if projectData}
+    <Console />
   {/if}
 
   <footer>

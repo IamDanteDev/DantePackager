@@ -2,6 +2,7 @@
   import {ACCENT_COLOR} from '../packager/brand.js';
   export let secondary;
   export let dangerous;
+  export let disabled = false;
   export let text;
 
   const getColor = () => {
@@ -46,9 +47,13 @@
   button:active .dimmer {
     display: block;
   }
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 </style>
 
-<button on:click style:background-color={getColor()}>
+<button {disabled} on:click style:background-color={getColor()}>
   <div class="dimmer"></div>
   <div class="text">{text}</div>
 </button>

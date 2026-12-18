@@ -7,7 +7,7 @@
   import ComplexMessage from './ComplexMessage.svelte';
   import ImportingProject from './ImportProject.svelte';
   import writablePersistentStore from './persistent-store.js';
-  import {progress, currentTask} from './stores.js';
+  import {currentTask} from './stores.js';
   import {UserError} from '../common/errors.js';
   import getProjectMetadata from './get-project-metadata.js';
   import loadProject from '../packager/load-project.js';
@@ -284,8 +284,4 @@
   </Section>
 </DropArea>
 
-{#if !$progress.visible && !projectData}
-  <Section caption>
-    <p>{$_('select.loadToContinue')}</p>
-  </Section>
-{/if}
+

@@ -5,6 +5,7 @@
   import {_} from '../locales/index.js';
   import {slide, fade} from 'svelte/transition';
   import Section from './Section.svelte';
+  import EnvironmentSelect from './EnvironmentSelect.svelte';
   import Button from '../p4/Button.svelte';
   import ImageInput from './ImageInput.svelte';
   import ColorPicker from './ColorPicker.svelte';
@@ -12,11 +13,14 @@
   import writablePersistentStore from './persistent-store.js';
   import fileStore from './file-store.js';
   import {progress, currentTask, error} from './stores.js';
+  import {logConsole} from './console-store.js';
   import Preview from './preview.js';
   import deepClone from './deep-clone.js';
   import Packager from '../packager/web/export.js';
   import {getAndroidAppId, getAndroidVersionCode} from '../packager/android.js';
   import {getSwitchProjectMetadata} from '../packager/switch.js';
+  import {SWITCH_BUTTONS, SHOULDER_BUTTONS, getPresetControls} from '../packager/switch-controls.js';
+  import ControllerMapper from './ControllerMapper.svelte';
   import Task from './task.js';
   import downloadURL from './download-url.js';
   import {recursivelySerializeBlobs, recursivelyDeserializeBlobs} from './blob-serializer.js';
@@ -26,25 +30,18 @@
   import DropArea from './DropArea.svelte';
   import HelpTooltip from './HelpTooltip.svelte';
   import {APP_NAME} from '../packager/brand.js';
-  import androidIcon from './icons/android.png';
   import fullscreenIcon from './icons/fullscreen.svg';
   import greenFlagIcon from './icons/green-flag.png';
-  import htmlIcon from './icons/html.png';
-  import linuxIcon from './icons/linux.png';
-  import macosIcon from './icons/macos.png';
-  import nwjsIcon from './icons/nwjs.png';
   import pauseIcon from './icons/pause.png';
-  import switchIcon from './icons/nintendo-switch.png';
   import stopIcon from './icons/stop.svg';
-  import windowsIcon from './icons/windows.png';
-  import electronLogo from './icons/ElectronLogo.png';
-  import tauriLogo from './icons/TauriLogo.png';
-  import neutralinoLogo from './icons/Neutralino.png';
-  import reactLogo from './icons/ReactLogo.png';
+  import {environmentTarget, environmentChosen} from './environment-store.js';
 
   const ANDROID_APK_BUILD_URL = process.env.ANDROID_APK_BUILD_URL;
   const SWITCH_NRO_BUILD_URL = process.env.SWITCH_NRO_BUILD_URL;
-  const logPackager = (...args) => console.info('[DantePackager]', ...args);
+  const logPackager = (...args) => {
+    console.info('[DantePackager]', ...args);
+    logConsole('info', ...args);
+  };
 
   export let projectData;
   export let title;
@@ -99,30 +96,35 @@
   const startScreenImage = fileStore.writableFileStore(`PackagerOptions.startScreenImage.${projectData.uniqueId}`);
   $: $options.startScreen.image = $startScreenImage;
 
+  // Switch controller mapping, per project. Stored as a plain object of
+  // button -> Scratch key; see switch-controls.js.
+  const switchControls = writablePersistentStore(`PackagerOptions.switchControls.${projectData.uniqueId}`, getPresetControls('default'));
+  $: if ($options.target === 'switch') {
+    const current = $switchControls;
+    const hasAll = [...SWITCH_BUTTONS, ...SHOULDER_BUTTONS].every((button) => typeof current[button] === 'string');
+    if (!hasAll) {
+      $switchControls = getPresetControls('default');
+    }
+  }
+
+  // The environment selection lives in EnvironmentSelect (global store). Sync it with
+  // this project's options; the global selection wins over per-project stored values.
+  if ($options.target !== $environmentTarget) {
+    $options.target = $environmentTarget;
+    $options = $options;
+  }
+  $: if ($options.target !== $environmentTarget) {
+    environmentTarget.set($options.target);
+  }
+  $: if ($environmentTarget !== $options.target) {
+    $options.target = $environmentTarget;
+    $options = $options;
+  }
+
   $: title = $options.app.windowTitle;
 
   $: androidAppId = getAndroidAppId($options.app.packageName);
   $: androidVersionCode = getAndroidVersionCode($options.app.version);
-
-  const getEnvironmentIcon = (target) => {
-    if (target === 'android') return androidIcon;
-    if (target === 'switch') return switchIcon;
-    if (target.startsWith('tauri-')) return tauriLogo;
-    if (target.startsWith('neutralino-')) return neutralinoLogo;
-    if (target.startsWith('react-')) return reactLogo;
-    if (target.startsWith('electron-')) return electronLogo;
-    if (target.startsWith('nwjs-')) return nwjsIcon;
-    if (target.includes('win')) return windowsIcon;
-    if (target.includes('mac')) return macosIcon;
-    if (target.includes('linux')) return linuxIcon;
-    return htmlIcon;
-  };
-
-  const getPlatformIcon = (target) => {
-    if (target.includes('win')) return windowsIcon;
-    if (target.includes('linux')) return linuxIcon;
-    return null;
-  };
 
   const setPalette = (background, foreground, accent) => {
     $options.appearance.background = background;
@@ -157,14 +159,6 @@
     $loadingScreenImage = $options.loadingScreen.image;
     $startScreenImage = $options.startScreen.image;
   };
-
-  const otherEnvironmentsInitiallyOpen = ![
-    'html',
-    'zip',
-    'electron-win32',
-    'webview-mac',
-    'electron-linux64'
-  ].includes($options.target);
 
   const advancedOptionsInitiallyOpen = (
     $options.compiler.enabled !== defaultOptions.compiler.enabled ||
@@ -256,6 +250,7 @@
       result = await packager.package();
     } catch (error) {
       console.error('[DantePackager] Project packaging failed', error);
+      logConsole('error', 'Project packaging failed', error);
       throw error;
     }
     logPackager('Project packaging completed');
@@ -434,6 +429,9 @@
   };
 
   const pack = async () => {
+    if (!$environmentChosen) {
+      return;
+    }
     resetResult();
     const task = new Task();
     const optionsClone = deepClone($options);
@@ -445,6 +443,7 @@
       } catch (error) {
         result = packaged;
         console.error('[DantePackager] Android APK build failed', error);
+        logConsole('error', 'Android APK build failed', error);
         throw error;
       }
     } else if (optionsClone.target === 'switch' && SWITCH_NRO_BUILD_URL) {
@@ -454,6 +453,7 @@
       } catch (error) {
         result = packaged;
         console.error('[DantePackager] Nintendo Switch NRO build failed', error);
+        logConsole('error', 'Nintendo Switch NRO build failed', error);
         throw error;
       }
     } else {
@@ -500,6 +500,8 @@
       $customCursorIcon = null;
       $loadingScreenImage = null;
       $startScreenImage = null;
+      environmentTarget.set('html');
+      environmentChosen.set(false);
     }
   };
 
@@ -633,23 +635,13 @@
     object-fit: contain;
     vertical-align: middle;
   }
-  .environment-icon {
-    width: 20px;
-    height: 20px;
-    margin: 0 6px;
-    object-fit: contain;
-    vertical-align: middle;
-  }
-  .environment-icon.platform-icon {
-    width: 16px;
-    height: 16px;
-    margin-left: -3px;
-  }
   .side-buttons {
     display: flex;
     margin-left: auto;
   }
 </style>
+
+<EnvironmentSelect projectType={projectData.project.type} />
 
 {#if $options.target !== 'switch'}
 <Section
@@ -1180,170 +1172,6 @@
 </Section>
 {/if}
 
-<Section
-  accent="#0FBD8C"
-  reset={() => {
-    resetOptions([
-      'target'
-    ])
-  }}
->
-  <div>
-    <h2>{$_('options.environment')}</h2>
-
-    <div class="group">
-      <label class="option">
-        <input type="radio" name="environment" bind:group={$options.target} value="html">
-        <img class="environment-icon" src={getEnvironmentIcon('html')} alt="" aria-hidden="true">
-        {$_('options.html')}
-      </label>
-      <label class="option">
-        <input type="radio" name="environment" bind:group={$options.target} value="zip">
-        <img class="environment-icon" src={getEnvironmentIcon('zip')} alt="" aria-hidden="true">
-        {$_('options.zip')}
-      </label>
-    </div>
-
-    <div class="group">
-      <label class="option">
-        <input type="radio" name="environment" bind:group={$options.target} value="electron-win32">
-        <img class="environment-icon" src={getEnvironmentIcon('electron-win32')} alt="" aria-hidden="true">
-        <img class="environment-icon platform-icon" src={getPlatformIcon('electron-win32')} alt="" aria-hidden="true">
-        {$_('options.application-win32').replace('{type}', 'Electron')}
-      </label>
-      <label class="option">
-        <input type="radio" name="environment" bind:group={$options.target} value="webview-mac">
-        <img class="environment-icon" src={getEnvironmentIcon('webview-mac')} alt="" aria-hidden="true">
-        {$_('options.application-mac').replace('{type}', 'WKWebView')}
-      </label>
-      <label class="option">
-        <input type="radio" name="environment" bind:group={$options.target} value="electron-linux64">
-        <img class="environment-icon" src={getEnvironmentIcon('electron-linux64')} alt="" aria-hidden="true">
-        <img class="environment-icon platform-icon" src={getPlatformIcon('electron-linux64')} alt="" aria-hidden="true">
-        {$_('options.application-linux64').replace('{type}', 'Electron')}
-      </label>
-      <label class="option">
-        <input type="radio" name="environment" bind:group={$options.target} value="android">
-        <img class="environment-icon" src={getEnvironmentIcon('android')} alt="" aria-hidden="true">
-        {$_('options.android')}
-      </label>
-    </div>
-
-    <details open={otherEnvironmentsInitiallyOpen}>
-    <summary>
-      {$_('options.otherEnvironments')}
-      <HelpTooltip icon="!" text={$_('options.otherEnvironmentsHelp')} />
-    </summary>
-      <div class="group">
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="zip-one-asset">
-          <img class="environment-icon" src={getEnvironmentIcon('zip-one-asset')} alt="" aria-hidden="true">
-          {$_('options.zip-one-asset')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="switch" disabled={projectData.project.type !== 'sb3'}>
-          <img class="environment-icon" src={getEnvironmentIcon('switch')} alt="" aria-hidden="true">
-          {$_('options.nintendoSwitch')}
-          <HelpTooltip icon={projectData.project.type === 'sb3' ? '?' : '!'} text={$_('options.switchHelp')} />
-        </label>
-      </div>
-      <div class="group">
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="electron-win64">
-          <img class="environment-icon" src={getEnvironmentIcon('electron-win64')} alt="" aria-hidden="true">
-          <img class="environment-icon platform-icon" src={getPlatformIcon('electron-win64')} alt="" aria-hidden="true">
-          {$_('options.application-win64').replace('{type}', 'Electron')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="electron-win-arm">
-          <img class="environment-icon" src={getEnvironmentIcon('electron-win-arm')} alt="" aria-hidden="true">
-          <img class="environment-icon platform-icon" src={getPlatformIcon('electron-win-arm')} alt="" aria-hidden="true">
-          {$_('options.application-win-arm').replace('{type}', 'Electron')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="electron-mac">
-          <img class="environment-icon" src={getEnvironmentIcon('electron-mac')} alt="" aria-hidden="true">
-          {$_('options.application-mac').replace('{type}', 'Electron')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="electron-linux-arm32">
-          <img class="environment-icon" src={getEnvironmentIcon('electron-linux-arm32')} alt="" aria-hidden="true">
-          <img class="environment-icon platform-icon" src={getPlatformIcon('electron-linux-arm32')} alt="" aria-hidden="true">
-          {$_('options.application-linux-arm32').replace('{type}', 'Electron')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="electron-linux-arm64">
-          <img class="environment-icon" src={getEnvironmentIcon('electron-linux-arm64')} alt="" aria-hidden="true">
-          <img class="environment-icon platform-icon" src={getPlatformIcon('electron-linux-arm64')} alt="" aria-hidden="true">
-          {$_('options.application-linux-arm64').replace('{type}', 'Electron')}
-        </label>  
-      </div>
-
-      <div class="group">
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="nwjs-win32">
-          <img class="environment-icon" src={getEnvironmentIcon('nwjs-win32')} alt="" aria-hidden="true">
-          {$_('options.application-win32').replace('{type}', 'NW.js')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="nwjs-win64">
-          <img class="environment-icon" src={getEnvironmentIcon('nwjs-win64')} alt="" aria-hidden="true">
-          {$_('options.application-win64').replace('{type}', 'NW.js')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="nwjs-mac">
-          <img class="environment-icon" src={getEnvironmentIcon('nwjs-mac')} alt="" aria-hidden="true">
-          {$_('options.application-mac').replace('{type}', 'NW.js')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="nwjs-linux-x64">
-          <img class="environment-icon" src={getEnvironmentIcon('nwjs-linux-x64')} alt="" aria-hidden="true">
-          {$_('options.application-linux64').replace('{type}', 'NW.js')}
-        </label>
-      </div>
-
-      <div class="group">
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="tauri-win64">
-          <img class="environment-icon" src={getEnvironmentIcon('tauri-win64')} alt="" aria-hidden="true">
-          {$_('options.experimentalDesktop').replace('{type}', 'Tauri').replace('{platform}', 'Windows x64')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="tauri-linux64">
-          <img class="environment-icon" src={getEnvironmentIcon('tauri-linux64')} alt="" aria-hidden="true">
-          {$_('options.experimentalDesktop').replace('{type}', 'Tauri').replace('{platform}', 'Linux x64')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="neutralino-win64">
-          <img class="environment-icon" src={getEnvironmentIcon('neutralino-win64')} alt="" aria-hidden="true">
-          <img class="environment-icon platform-icon" src={getPlatformIcon('neutralino-win64')} alt="" aria-hidden="true">
-          {$_('options.experimentalExecutable').replace('{type}', 'Neutralinojs').replace('{platform}', 'Windows x64')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="neutralino-linux64">
-          <img class="environment-icon" src={getEnvironmentIcon('neutralino-linux64')} alt="" aria-hidden="true">
-          <img class="environment-icon platform-icon" src={getPlatformIcon('neutralino-linux64')} alt="" aria-hidden="true">
-          {$_('options.experimentalExecutable').replace('{type}', 'Neutralinojs').replace('{platform}', 'Linux x64')}
-        </label>
-      </div>
-      <div class="group">
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="react-win64">
-          <img class="environment-icon" src={getEnvironmentIcon('react-win64')} alt="" aria-hidden="true">
-          <img class="environment-icon platform-icon" src={getPlatformIcon('react-win64')} alt="" aria-hidden="true">
-          {$_('options.experimentalExecutable').replace('{type}', 'React').replace('{platform}', 'Windows x64')}
-        </label>
-        <label class="option">
-          <input type="radio" name="environment" bind:group={$options.target} value="react-linux64">
-          <img class="environment-icon" src={getEnvironmentIcon('react-linux64')} alt="" aria-hidden="true">
-          <img class="environment-icon platform-icon" src={getPlatformIcon('react-linux64')} alt="" aria-hidden="true">
-          {$_('options.experimentalExecutable').replace('{type}', 'React').replace('{platform}', 'Linux x64')}
-        </label>
-      </div>
-    </details>
-  </div>
-</Section>
-
 {#if $options.target !== 'html'}
   <div in:fade|local>
     <Section
@@ -1390,6 +1218,8 @@
             {$_('options.version')}
             <input type="text" class="version" bind:value={$options.app.version} pattern="\d+\.\d+\.\d+" placeholder="1.0.0" minlength="1">
           </label>
+          <h3>{$_('options.switchControls')}</h3>
+          <ControllerMapper bind:value={$switchControls} />
           {#if SWITCH_NRO_BUILD_URL}
             <p>{$_('options.switchOnlineBuildInfo')}</p>
           {:else}
@@ -1610,7 +1440,7 @@
 <Section>
   <div class="buttons">
     <div class="button">
-      <Button on:click={pack} text={$_('options.package')} />
+      <Button on:click={pack} disabled={!$environmentChosen} text={$_('options.package')} />
     </div>
     <div clas="button">
       <Button on:click={preview} secondary text={$_('options.preview')} />

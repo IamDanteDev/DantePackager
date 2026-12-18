@@ -25,6 +25,15 @@
     "errorMessage": {
       "string": "Message: {error}"
     },
+    "console": {
+      "string": "Console"
+    },
+    "consoleClear": {
+      "string": "Clear"
+    },
+    "consoleEmpty": {
+      "string": "No log messages yet. Packaging activity will appear here."
+    },
     "networkError": {
       "string": "Couldn't download {url}. Make sure you're connected to the internet and try disabling any browser extensions.",
       "developer_comment": "Error displayed when an attempt to download a file failed for an unknown reason."
@@ -572,6 +581,28 @@
       "string": "Creates a local ScratchEverywhere build bundle. Only SB3 projects are supported; the bundled project starts directly without the main menu or loading screen.",
       "developer_comment": "Tooltip describing the Nintendo Switch homebrew packaging option."
     },
+    "switchLegalWarning": {
+      "string": "Legal notice: this site only converts your own project into an NRO file that a modified console can run. We do not support, endorse, or explain how to hack a console or install unauthorized third-party content on it; doing so may be illegal or violate the console manufacturer's terms of service, and you are responsible for your own use. What this site does — packaging your own project — does not involve hacking, piracy, or circumvention.",
+      "developer_comment": "Warning shown when the Nintendo Switch target is selected. Keep it neutral and professional."
+    },
+    "switchControls": {
+      "string": "Controller mapping"
+    },
+    "switchControlsPreset": {
+      "string": "Preset:"
+    },
+    "switchControlsCustom": {
+      "string": "Custom"
+    },
+    "switchControlsHelp": {
+      "string": "Click a button on the controller image to assign the key the game will receive when that button is pressed. Only Scratch keys (a-z, 0-9, arrows, space, enter) can be used."
+    },
+    "switchControlsKey": {
+      "string": "Key for"
+    },
+    "switchControlsUnmap": {
+      "string": "Leave this button unmapped"
+    },
     "androidInfo": {
       "string": "Android apps are packaged with Capacitor and include the project, app name, version, application ID and selected icon."
     },
@@ -654,6 +685,36 @@
     },
     "experimentalExecutable": {
       "string": "{type} {platform} (experimental executable)"
+    },
+    "desktopWindows": {
+      "string": "Windows application (64-bit)"
+    },
+    "desktopLinux": {
+      "string": "Linux application (64-bit)"
+    },
+    "desktopFramework": {
+      "string": "Choose an application framework:"
+    },
+    "environmentWeb": {
+      "string": "Web"
+    },
+    "environmentDesktop": {
+      "string": "Desktop"
+    },
+    "environmentMobile": {
+      "string": "Mobile"
+    },
+    "environmentConsoles": {
+      "string": "Consoles"
+    },
+    "environmentSpecial": {
+      "string": "Other formats"
+    },
+    "environmentElectronVariants": {
+      "string": "Electron variants"
+    },
+    "environmentNwjsVariants": {
+      "string": "NW.js variants"
     },
     "experimentalDesktopHelp": {
       "string": "Experimental: downloads a project bundle with your packaged web build and starter files. You build the native app locally with the framework toolchain."

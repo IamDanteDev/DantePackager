@@ -15,9 +15,11 @@ import {getAndroidProjectMetadata, generateAndroidProjectFiles} from './android.
 import {
   SWITCH_ICON_FILE,
   SWITCH_PROJECT_FILE,
+  SWITCH_CONTROLS_FILE,
   generateSwitchProjectFiles,
   getSwitchProjectMetadata
 } from './switch.js';
+import {generateSwitchControlsFile} from './switch-controls.js';
 import {parseDesktopFrameworkTarget, getDesktopFrameworkMetadata, generateDesktopFrameworkFiles} from './desktop-frameworks.js';
 import {
   getDesktopExecutableMetadata,
@@ -1217,6 +1219,12 @@ cd "$(dirname "$0")"
     if (metadata.hasCustomIcon) {
       const icon = await Adapter.getAppIcon(this.options.app.icon);
       zip.file(SWITCH_ICON_FILE, icon, {compression: 'STORE'});
+    }
+
+    // Controller mapping read by ScratchEverywhere as romfs:/project.sb3.json.
+    const controls = this.options.switchControls;
+    if (controls && typeof controls === 'object') {
+      zip.file(SWITCH_CONTROLS_FILE, `${JSON.stringify(generateSwitchControlsFile(controls), null, 2)}\n`, {compression: 'STORE'});
     }
 
     for (const [path, contents] of Object.entries(generateSwitchProjectFiles(metadata))) {

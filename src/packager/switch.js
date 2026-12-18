@@ -4,6 +4,7 @@ export const SCRATCH_EVERYWHERE_REF = '1.3';
 export const SWITCH_METADATA_FILE = 'switch-project.json';
 export const SWITCH_PROJECT_FILE = 'project.sb3';
 export const SWITCH_ICON_FILE = 'app-icon.png';
+export const SWITCH_CONTROLS_FILE = 'project.sb3.json';
 
 const slugify = (value) => value
   .normalize('NFKD')
