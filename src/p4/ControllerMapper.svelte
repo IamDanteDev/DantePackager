@@ -47,12 +47,12 @@
   const POSITIONS = {
     // Left Joy-Con (blue) - stick is ABOVE d-pad
     lClick: {x: 95, y: 145},  // Stick (top)
-    lUp: {x: 95, y: 235}, lRight: {x: 130, y: 265}, lDown: {x: 95, y: 295}, lLeft: {x: 60, y: 265},  // D-pad (bottom)
+    lUp: {x: 95, y: 240}, lRight: {x: 125, y: 265}, lDown: {x: 95, y: 290}, lLeft: {x: 65, y: 265},  // D-pad (bottom)
     minus: {x: 130, y: 85},   // Minus button (top-right of stick)
     l: {x: 45, y: 45},        // L shoulder (top edge)
     zl: {x: 45, y: 20},       // ZL (above L)
-    // Right Joy-Con (red) - ABXY is ABOVE stick
-    y: {x: 950, y: 110}, x: {x: 985, y: 145}, b: {x: 950, y: 180}, a: {x: 1020, y: 145},  // ABXY (top)
+    // Right Joy-Con (red) - ABXY in diamond: Y top-left, X top-right, B bottom-left, A bottom-right
+    y: {x: 950, y: 115}, x: {x: 1020, y: 115}, b: {x: 950, y: 175}, a: {x: 1020, y: 175},
     rClick: {x: 985, y: 275},  // Stick (bottom)
     rUp: {x: 985, y: 245}, rRight: {x: 1015, y: 275}, rDown: {x: 985, y: 305}, rLeft: {x: 955, y: 275},
     plus: {x: 960, y: 85},    // Plus button (top-left of ABXY)
