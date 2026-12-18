@@ -1263,7 +1263,8 @@ cd "$(dirname "$0")"
     return {
       data: await zip.generateAsync({
         type: 'uint8array',
-        compression: 'DEFLATE',
+        // STORE avoids main-thread DEFLATE freeze; the embedded .sb3 is already compressed.
+        compression: 'STORE',
         platform: 'UNIX'
       }, (meta) => {
         this.dispatchEvent(new CustomEvent('zip-progress', {
