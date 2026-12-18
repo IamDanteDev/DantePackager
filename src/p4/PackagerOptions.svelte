@@ -301,12 +301,42 @@
     logPackager(`Uploading ${config.label} build bundle`, {sizeBytes: packaged.blob.size});
     task.setProgress(0);
     task.setProgressText(config.messages.uploading);
-    const createResponse = await fetch(config.jobsURL, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/zip'},
-      body: packaged.blob,
-      signal
-    });
+    let createResponse;
+    try {
+      // Add a per-request timeout so a hung relay cannot leave the page unresponsive.
+      const requestController = new AbortController();
+      const requestTimeout = setTimeout(() => requestController.abort(), 120000);
+      const onTaskAbort = () => requestController.abort();
+      signal.addEventListener('abort', onTaskAbort, {once: true});
+      try {
+        createResponse = await fetchWithNetworkRetries(
+          window.fetch.bind(window),
+          config.jobsURL,
+          {
+            method: 'POST',
+            headers: {'Content-Type': 'application/zip'},
+            body: packaged.blob,
+            signal: requestController.signal
+          },
+          wait,
+          (attempt, maxRetries) => logPackager(
+            `${config.label} build request failed; retrying (${attempt}/${maxRetries})`
+          )
+        );
+      } finally {
+        clearTimeout(requestTimeout);
+        signal.removeEventListener('abort', onTaskAbort);
+      }
+    } catch (networkError) {
+      if (signal.aborted) {
+        throw networkError;
+      }
+      throw new Error(
+        `Could not reach the ${config.label} build service. ` +
+        `The build relay may be unavailable or blocked by your network. ` +
+        `Please try again later.`
+      );
+    }
     const {jobId} = await parseServiceResponse(createResponse, config.label);
     if (typeof jobId !== 'string' || !/^[0-9a-f-]{36}$/.test(jobId)) {
       throw new Error(`The ${config.label} build service returned an invalid job ID.`);
