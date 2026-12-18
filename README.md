@@ -116,7 +116,51 @@ npm run build-standalone-prod
 
 The build outputs to `dist/standalone.html`.
 
-## Android (APK)
+## Environments and how each one is built
+
+Every environment produces its output entirely in the browser; the steps below
+describe what happens under the hood and, where applicable, how to build the
+same artifact outside the website.
+
+### Plain HTML and Zip
+
+No native toolchain involved. The packager bundles the project with the
+scaffolding runtime into a single `index.html` (Plain HTML) or a zip archive
+(Zip). Both are ready to use as soon as the download finishes.
+
+### Electron and NW.js
+
+The website downloads the generic prebuilt runtime for the selected platform
+from the asset server listed in `src/packager/large-assets.js` (verified with
+SHA-256), injects the packaged web app into the runtime's resources directory,
+applies the app icon, and repacks everything into a zip. No compilation
+happens locally or remotely; the result is a portable app folder.
+
+### Neutralinojs and React (experimental executables)
+
+Both targets reuse the generic Neutralinojs host binary (downloaded and
+SHA-256-verified like the Electron runtimes) and pack the web app into a
+`resources.neu` ASAR archive generated in the browser:
+
+- Neutralino: `neutralino.config.json` plus the packaged web app go into the
+  archive; the host binary is renamed to the app name.
+- React: the same host, but the archive contains a React loader (with bundled
+  React UMD files) that reads the project from `project/` inside the archive.
+  React is the host UI; the Scratch project runs as a web document.
+
+The download is a zip with the executable, `resources.neu`, a README and the
+license files. Unzip and run the executable next to `resources.neu`. Runtime
+requirements: Microsoft Edge WebView2 on Windows, or `libwebkit2gtk-4.0-37` /
+`libwebkit2gtk-4.1-0` on Linux.
+
+### Tauri (experimental bundle)
+
+Tauri has no generic redistributable shell: its configuration is compiled into
+the binary. This environment therefore produces a project bundle with `www/`
+and build instructions; compiling the native app requires the Rust toolchain
+and the Tauri CLI on a machine of the target platform.
+
+### Android (APK)
 
 The "Android application (APK project)" environment packages the project into a
 Capacitor project: `www/` holds the same web app as the "Zip" environment,
@@ -157,14 +201,15 @@ without the Android SDK), `--title`, `--version`, `--app-id`, `--version-code`,
 For the optional online build, see the
 [Cloudflare Workers and KV relay setup](tools/android/relay/README.md).
 
-## Nintendo Switch homebrew (NRO)
+### Nintendo Switch homebrew (NRO)
 
 Choose the Nintendo Switch (Homebrew) environment for an SB3 project. When the
 online build relay is configured, Package builds and downloads the finished
 `.nro`. Otherwise, it downloads a `.switch.zip` bundle containing the project,
-app name, version and optional Homebrew Menu icon. The bundled project starts
-directly without the ScratchEverywhere menu or loading screen. There is no
-separate application ID in this NRO format.
+app name, version, optional Homebrew Menu icon, and the controller mapping
+(`project.sb3.json`). The bundled project starts directly without the
+ScratchEverywhere menu or loading screen. There is no separate application ID
+in this NRO format.
 
 To compile a downloaded bundle locally from a Dante Packager checkout:
 
@@ -172,35 +217,23 @@ To compile a downloaded bundle locally from a Dante Packager checkout:
 npm run switch -- "My Game.switch.zip"
 ```
 
-The script downloads ScratchEverywhere 1.3, builds the `.nro`, and writes it to
-the current directory. It uses a configured DevkitPro Switch toolchain when
-available, otherwise it can build with Docker. Git is required for downloading
-the source; a full first build downloads dependencies and may take some time.
-Use `npm run switch -- --help` for the output and build-method options.
+The script downloads ScratchEverywhere 1.3, patches it so embedded projects
+also read the controller mapping file, embeds the project and mapping into the
+romfs, and builds the `.nro` with CMake. It uses a configured DevkitPro Switch
+toolchain when available, otherwise Docker or Podman (the `devkitpro/devkita64`
+container image). Git is required for downloading the source; a full first
+build downloads dependencies and may take some time. The controller mapping is
+edited in the website with the on-screen controller editor (WASD and Retro
+presets, fully customizable); see `src/packager/switch-controls.js` for the
+Scratch key set and the runtime's swapped trigger names. Use
+`npm run switch -- --help` for the output and build-method options.
 
-## Desktop executables (experimental)
+### WKWebView (macOS)
 
-The Neutralinojs (Windows x64 / Linux x64) and React (Windows x64 / Linux x64)
-environments generate a native executable bundle directly in the browser. The
-download contains a Neutralinojs host binary, a `resources.neu` ASAR archive with
-the packaged project, a README and license files. Unzip it and run the executable
-next to `resources.neu`.
-
-- Neutralino loads `index.html` from `resources.neu` with its local static server.
-- React loads a React loader which reads the project files from `project/` inside
-  the same archive. React is the host UI; the Scratch project runs as a web
-  document. It is not a compiled React application.
-
-Runtime requirements: Microsoft Edge WebView2 on Windows, or `libwebkit2gtk-4.0-37`
-/ `libwebkit2gtk-4.1-0` on Linux. These targets use a generic Neutralinojs binary
-with per-app configuration, not a custom-compiled build of each framework.
-
-Tauri targets remain project bundles: they include `www/` and build instructions,
-but do not produce a native executable themselves.
-
-The runtime is downloaded from `assets/` on this site (or GitHub Pages) and
-verified against the SHA-256 in `src/packager/large-assets.js`, the same way the
-Electron and NW.js runtimes are handled.
+The macOS environment uses the same web-app packaging as the other desktop
+targets but wraps it with a minimal WKWebView application shell. The shell is a
+fixed template downloaded as a large asset and filled with the packaged files;
+no Xcode build is required.
 
 ## Node.js module and API
 
