@@ -478,6 +478,9 @@
     }
     resetResult();
     const task = new Task();
+    task.setProgressText($_('progress.loadingScripts'));
+    // Yield so the UI can paint the task state before heavy sync work.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const optionsClone = deepClone($options);
     const packaged = await task.do(runPackager(task, optionsClone));
     if (optionsClone.target === 'android' && ANDROID_APK_BUILD_URL) {

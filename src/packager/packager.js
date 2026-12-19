@@ -388,7 +388,13 @@ class Packager extends EventTarget {
     if (Object.values(this.getAddonOptions()).some((i) => i)) {
       texts.push(await this.fetchLargeAsset('addons', 'text'));
     }
-    this.script = texts.join('\n').replace(/<\/script>/g,"</scri'+'pt>");
+    // Replace per part and yield to avoid one long main-thread block on large scripts.
+    const safe = [];
+    for (const text of texts) {
+      safe.push(text.replace(/<\/script>/g, "</scri'+'pt>"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    this.script = safe.join('\n');
   }
 
   computeWindowSize () {
@@ -1519,6 +1525,8 @@ cd "$(dirname "$0")"
     }
     await this.loadResources();
     this.ensureNotAborted();
+    // Yield so UI can paint progress before heavy HTML/ZIP assembly.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const startScreen = this.options.startScreen || {
       enabled: false,
       title: '',
@@ -2067,6 +2075,8 @@ cd "$(dirname "$0")"
       }
 
       this.ensureNotAborted();
+      // Yield before final zip assembly to keep UI responsive.
+      await new Promise((resolve) => setTimeout(resolve, 0));
       return {
         data: await zip.generateAsync({
           type: 'uint8array',
