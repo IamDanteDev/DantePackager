@@ -396,6 +396,7 @@ class Packager extends EventTarget {
       texts.push(await this.fetchLargeAsset('addons', 'text'));
     }
     // Replace per part and yield to avoid one long main-thread block on large scripts.
+    // Store as parts to avoid one extra multi-MB joined copy.
     const safe = [];
     for (let i = 0; i < texts.length; i++) {
       const text = texts[i];
@@ -403,8 +404,8 @@ class Packager extends EventTarget {
       safe.push(text.replace(/<\/script>/g, "</scri'+'pt>"));
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    this.script = safe.join('\n');
-    safe.length = 0;
+    this.scriptParts = safe;
+    this.script = '';
   }
 
   computeWindowSize () {
@@ -1790,7 +1791,7 @@ cd "$(dirname "$0")"
     </details>
   </div>
 
-  ${this.options.target === 'html' ? `<script>${this.script}</script>` : '<script src="script.js"></script>'}
+  ${this.options.target === 'html' ? `<script>${this.scriptParts || this.script}</script>` : '<script src="script.js"></script>'}
   <script>${removeUnnecessaryEmptyLines(`
     const appElement = document.getElementById('app');
     const launchScreen = document.getElementById('launch');
@@ -2075,7 +2076,7 @@ cd "$(dirname "$0")"
         zip.file('project.zip', this.project.arrayBuffer);
       }
       zip.file('index.html', html);
-      zip.file('script.js', this.script);
+      zip.file('script.js', this.scriptParts ? new Blob(this.scriptParts, {type: 'application/javascript'}) : this.script);
 
       if (this.options.target.startsWith('nwjs-')) {
         zip = await this.addNwJS(zip);
