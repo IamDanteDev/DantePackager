@@ -397,11 +397,14 @@ class Packager extends EventTarget {
     }
     // Replace per part and yield to avoid one long main-thread block on large scripts.
     const safe = [];
-    for (const text of texts) {
+    for (let i = 0; i < texts.length; i++) {
+      const text = texts[i];
+      texts[i] = null;
       safe.push(text.replace(/<\/script>/g, "</scri'+'pt>"));
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     this.script = safe.join('\n');
+    safe.length = 0;
   }
 
   computeWindowSize () {
