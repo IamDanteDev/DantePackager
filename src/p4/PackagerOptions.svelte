@@ -207,7 +207,7 @@
       packager.abort();
     });
 
-    task.setProgressText($_('progress.loadingScripts'));
+    task.setProgressText(options.target === 'switch' ? $_('progress.packagingProject') : $_('progress.loadingScripts'));
     let lastExtensionProgress = -1;
     packager.addEventListener('fetch-extensions', ({detail}) => {
       task.setProgressText($_('progress.downloadingExtensions'));
@@ -262,9 +262,11 @@
       throw error;
     }
     logPackager('Project packaging completed');
-    result.blob = new Blob([result.data], {
-      type: result.type
-    });
+    result.blob = result.data instanceof Blob
+      ? result.data
+      : new Blob([result.data], {
+        type: result.type
+      });
     result.url = URL.createObjectURL(result.blob);
     return result;
   };
@@ -482,7 +484,7 @@
     }
     resetResult();
     const task = new Task();
-    task.setProgressText($_('progress.loadingScripts'));
+    task.setProgressText($_('progress.packagingProject'));
     // Yield so the UI can paint the task state before heavy sync work.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const optionsClone = deepClone($options);

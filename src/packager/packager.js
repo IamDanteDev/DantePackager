@@ -1253,6 +1253,8 @@ cd "$(dirname "$0")"
       throw new Error('Nintendo Switch homebrew packaging only supports Scratch 3 (.sb3) projects.');
     }
 
+    this.dispatchStage('build-html');
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const metadata = getSwitchProjectMetadata(this.options);
     const zip = new (await getJSZip())();
     zip.file(SWITCH_PROJECT_FILE, this.project.arrayBuffer, {compression: 'STORE'});
@@ -1273,19 +1275,23 @@ cd "$(dirname "$0")"
     }
 
     this.ensureNotAborted();
+    this.dispatchStage('compressing');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const blob = await zip.generateAsync({
+      type: 'blob',
+      // STORE avoids main-thread DEFLATE freeze; the embedded .sb3 is already compressed.
+      compression: 'STORE',
+      platform: 'UNIX',
+      streamFiles: true
+    }, (meta) => {
+      this.dispatchEvent(new CustomEvent('zip-progress', {
+        detail: {
+          progress: meta.percent / 100
+        }
+      }));
+    });
     return {
-      data: await zip.generateAsync({
-        type: 'uint8array',
-        // STORE avoids main-thread DEFLATE freeze; the embedded .sb3 is already compressed.
-        compression: 'STORE',
-        platform: 'UNIX'
-      }, (meta) => {
-        this.dispatchEvent(new CustomEvent('zip-progress', {
-          detail: {
-            progress: meta.percent / 100
-          }
-        }));
-      }),
+      data: blob,
       type: 'application/zip',
       filename: `${metadata.outputName}.switch.zip`
     };
@@ -1350,9 +1356,10 @@ cd "$(dirname "$0")"
       for (let i = 0; i < projectData.length; i += CHUNK_SIZE) {
         const projectChunk = projectData.subarray(i, i + CHUNK_SIZE);
         const base85 = encode(projectChunk);
-        result.push(`<script data="${base85}">decodeChunk(${projectChunk.length})</script>\n`);
+        // Push as Uint8Array pieces to avoid keeping a giant intermediate JS string.
+        result.push(new TextEncoder().encode(`<script data="${base85}">decodeChunk(${projectChunk.length})</script>\n`));
         // Yield periodically so large projects don't freeze the browser UI.
-        if ((i / CHUNK_SIZE) % 8 === 0) {
+        if ((i / CHUNK_SIZE) % 4 === 0) {
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
       }
@@ -1551,7 +1558,7 @@ cd "$(dirname "$0")"
       APPEARANCE_FONT_FAMILIES[this.options.appearance.fontFamily] :
       APPEARANCE_FONT_FAMILIES.system;
     this.dispatchStage('project-data');
-    const html = encodeBigString`<!DOCTYPE html>
+    const html = await encodeBigString`<!DOCTYPE html>
 <!-- Created with ${WEBSITE} -->
 <html>
 <head>
@@ -2084,22 +2091,25 @@ cd "$(dirname "$0")"
       }
 
       this.ensureNotAborted();
+      this.dispatchStage('compressing');
       // Yield before final zip assembly to keep UI responsive.
       await new Promise((resolve) => setTimeout(resolve, 0));
+      const blob = await zip.generateAsync({
+        type: 'blob',
+        // STORE avoids main-thread DEFLATE freeze; project assets are already compressed.
+        compression: 'STORE',
+        // Use UNIX permissions so that executable bits are properly set for macOS and Linux
+        platform: 'UNIX',
+        streamFiles: true
+      }, (meta) => {
+        this.dispatchEvent(new CustomEvent('zip-progress', {
+          detail: {
+            progress: meta.percent / 100
+          }
+        }));
+      });
       return {
-        data: await zip.generateAsync({
-          type: 'uint8array',
-          // STORE avoids main-thread DEFLATE freeze; project assets are already compressed.
-          compression: 'STORE',
-          // Use UNIX permissions so that executable bits are properly set for macOS and Linux
-          platform: 'UNIX'
-        }, (meta) => {
-          this.dispatchEvent(new CustomEvent('zip-progress', {
-            detail: {
-              progress: meta.percent / 100
-            }
-          }));
-        }),
+        data: blob,
         type: 'application/zip',
         filename: this.generateFilename(this.options.target === 'android' ? 'capacitor.zip' : 'zip')
       };

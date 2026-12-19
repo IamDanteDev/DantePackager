@@ -1,66 +1,74 @@
-/**
- * @template T
- * @param {T[]} destination
- * @param {T[]} newItems
- */
-const concatInPlace = (destination, newItems) => {
-  for (const item of newItems) {
-    destination.push(item);
+const yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const encodeStringChunked = async (value, push) => {
+  // Encode large strings in slices to avoid one long main-thread block.
+  const CHUNK = 256 * 1024;
+  if (value.length <= CHUNK) {
+    push(new TextEncoder().encode(value));
+    return;
+  }
+  for (let i = 0; i < value.length; i += CHUNK) {
+    push(new TextEncoder().encode(value.slice(i, i + CHUNK)));
+    await yieldToMain();
   }
 };
 
-/**
- * @param {unknown} value String, number, Uint8Array, etc. or a recursive array of them
- * @returns {Uint8Array[]} UTF-8 arrays, in order
- */
-const encodeComponent = (value) => {
+const pushValue = async (value, push) => {
   if (typeof value === 'string') {
-    return [
-      new TextEncoder().encode(value)
-    ];
-  } else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'undefined' || value === null) {
-    return [
-      new TextEncoder().encode(String(value))
-    ];
-  } else if (Array.isArray(value)) {
-    const result = [];
-    for (const i of value) {
-      concatInPlace(result, encodeComponent(i));
-    }
-    return result;
-  } else {
-    throw new Error(`Unknown value in encodeComponent: ${value}`);
+    await encodeStringChunked(value, push);
+    return;
   }
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'undefined' || value === null) {
+    push(new TextEncoder().encode(String(value)));
+    return;
+  }
+  if (value instanceof Uint8Array) {
+    push(value);
+    return;
+  }
+  if (value instanceof ArrayBuffer) {
+    push(new Uint8Array(value));
+    return;
+  }
+  if (ArrayBuffer.isView && ArrayBuffer.isView(value)) {
+    push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      await pushValue(item, push);
+    }
+    return;
+  }
+  throw new Error(`Unknown value in encodeComponent: ${value}`);
 };
 
 /**
- * Tagged template function to generate encoded UTF-8 without string concatenation as Chrome cannot handle
- * strings that are longer than 0x1fffffe8 characters.
+ * Async tagged template to generate encoded UTF-8 without blocking the main thread.
+ * Returns a Blob to avoid allocating a second full-size merged buffer (memory spike).
  * @param {TemplateStringsArray} strings
  * @param {unknown[]} values
- * @returns {Uint8Array}
+ * @returns {Promise<Blob>}
  */
-const encodeBigString = (strings, ...values) => {
+const encodeBigString = async (strings, ...values) => {
   /** @type {Uint8Array[]} */
   const encodedChunks = [];
+  let sinceYield = 0;
+
+  const push = (part) => {
+    encodedChunks.push(part);
+    sinceYield += part.byteLength;
+  };
 
   for (let i = 0; i < strings.length - 1; i++) {
-    concatInPlace(encodedChunks, encodeComponent(strings[i]));
-    concatInPlace(encodedChunks, encodeComponent(values[i]));
+    await pushValue(strings[i], push);
+    if (sinceYield >= 512 * 1024) { sinceYield = 0; await yieldToMain(); }
+    await pushValue(values[i], push);
+    if (sinceYield >= 512 * 1024) { sinceYield = 0; await yieldToMain(); }
   }
-  concatInPlace(encodedChunks, encodeComponent(strings[strings.length - 1]));
+  await pushValue(strings[strings.length - 1], push);
 
-  let totalByteLength = 0;
-  for (let i = 0; i < encodedChunks.length; i++) {
-    totalByteLength += encodedChunks[i].byteLength;
-  }
-
-  const resultBuffer = new Uint8Array(totalByteLength);
-  for (let i = 0, j = 0; i < encodedChunks.length; i++) {
-    resultBuffer.set(encodedChunks[i], j);
-    j += encodedChunks[i].byteLength;
-  }
-  return resultBuffer;
+  return new Blob(encodedChunks, {type: 'text/plain;charset=utf-8'});
 };
 
 export default encodeBigString;

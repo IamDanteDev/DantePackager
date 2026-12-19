@@ -17,7 +17,8 @@ const generateHTML = async (options) => {
   packager.generateGetProjectData = async () => '<script>const getProjectData = async () => ({});</script>';
   packager.makeWebSocketProvider = () => '';
   const {data} = await packager.package();
-  return Buffer.from(data).toString('utf8');
+  const bytes = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
+  return Buffer.from(bytes).toString('utf8');
 };
 
 test('custom start screen is included in the shared HTML output', async (t) => {
