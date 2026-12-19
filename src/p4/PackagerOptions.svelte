@@ -248,6 +248,10 @@
       task.setProgressText($_('progress.compressingProject'));
       task.setProgress(detail.progress);
     });
+    packager.addEventListener('packaging-stage', ({detail}) => {
+      logPackager('Packaging stage', detail.stage);
+      task.setProgressText($_('progress.packagingProject'));
+    });
 
     let result;
     try {

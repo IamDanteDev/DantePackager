@@ -306,6 +306,10 @@ class Packager extends EventTarget {
     }
   }
 
+  dispatchStage (stage) {
+    this.dispatchEvent(new CustomEvent('packaging-stage', {detail: {stage}}));
+  }
+
   async fetchLargeAsset (name, type) {
     this.ensureNotAborted();
     const asset = largeAssets[name];
@@ -343,6 +347,9 @@ class Packager extends EventTarget {
         url,
         type,
         estimatedSize: asset.estimatedSize,
+        // Script downloads are the first packaging step. A stalled XHR here looks like a frozen
+        // page, so fail with a visible error instead of waiting forever.
+        timeout: type === 'text' ? 30000 : undefined,
         progressCallback: (progress) => {
           dispatchProgress(progress);
         },
@@ -1525,6 +1532,7 @@ cd "$(dirname "$0")"
     }
     await this.loadResources();
     this.ensureNotAborted();
+    this.dispatchStage('build-html');
     // Yield so UI can paint progress before heavy HTML/ZIP assembly.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const startScreen = this.options.startScreen || {
@@ -1542,6 +1550,7 @@ cd "$(dirname "$0")"
     const fontFamily = Object.prototype.hasOwnProperty.call(APPEARANCE_FONT_FAMILIES, this.options.appearance.fontFamily) ?
       APPEARANCE_FONT_FAMILIES[this.options.appearance.fontFamily] :
       APPEARANCE_FONT_FAMILIES.system;
+    this.dispatchStage('project-data');
     const html = encodeBigString`<!DOCTYPE html>
 <!-- Created with ${WEBSITE} -->
 <html>
