@@ -1338,6 +1338,10 @@ cd "$(dirname "$0")"
         const projectChunk = projectData.subarray(i, i + CHUNK_SIZE);
         const base85 = encode(projectChunk);
         result.push(`<script data="${base85}">decodeChunk(${projectChunk.length})</script>\n`);
+        // Yield periodically so large projects don't freeze the browser UI.
+        if ((i / CHUNK_SIZE) % 8 === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
       }
 
       getProjectDataFunction = `() => {
