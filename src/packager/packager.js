@@ -86,6 +86,94 @@ const removeUnnecessaryEmptyLines = (string) => string.split('\n')
 
 export const getJSZip = async () => (await import(/* webpackChunkName: "jszip" */ '@turbowarp/jszip')).default;
 
+const crcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+const crc32 = async (u8) => {
+  let c = 0xffffffff;
+  const CHUNK = 64 * 1024;
+  for (let i = 0; i < u8.length; i++) {
+    c = crcTable[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+    if ((i % CHUNK) === 0 && i > 0) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return (c ^ 0xffffffff) >>> 0;
+};
+
+const dosTimeDate = () => ({time: 0, date: (1 << 5) | 1});
+
+const u16 = (n) => [n & 0xff, (n >>> 8) & 0xff];
+const u32 = (n) => [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff];
+const strBytes = (s) => new TextEncoder().encode(s);
+
+const toU8 = async (data) => {
+  if (typeof data === 'string') return strBytes(data);
+  if (data instanceof Uint8Array) return data;
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView && ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (typeof Blob !== 'undefined' && data instanceof Blob) return new Uint8Array(await data.arrayBuffer());
+  return new Uint8Array(data);
+};
+
+// Minimal STORE-only ZIP builder. Avoids JSZip main-thread copy/CRC spikes for large Switch bundles.
+const makeStoreZip = async (entries, onProgress) => {
+  const {time, date} = dosTimeDate();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  let total = 0;
+  const normalized = [];
+  for (const e of entries) {
+    const data = await toU8(e.data);
+    normalized.push({name: e.name, data});
+    total += data.byteLength;
+  }
+  let done = 0;
+  for (let idx = 0; idx < normalized.length; idx++) {
+    const entry = normalized[idx];
+    const name = strBytes(entry.name);
+    const data = entry.data;
+    const crc = await crc32(data);
+    const size = data.byteLength;
+    const localHeader = new Uint8Array([
+      ...u32(0x04034b50),
+      ...u16(20), ...u16(0), ...u16(0),
+      ...u16(time), ...u16(date),
+      ...u32(crc), ...u32(size), ...u32(size),
+      ...u16(name.length), ...u16(0),
+    ]);
+    localParts.push(localHeader, name, data);
+    const centralHeader = new Uint8Array([
+      ...u32(0x02014b50),
+      ...u16(20), ...u16(20), ...u16(0), ...u16(0),
+      ...u16(time), ...u16(date),
+      ...u32(crc), ...u32(size), ...u32(size),
+      ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
+      ...u32(0), ...u32(offset),
+    ]);
+    centralParts.push(centralHeader, name);
+    offset += localHeader.length + name.length + data.length;
+    done += size;
+    if (onProgress) onProgress(total ? done / total : (idx + 1) / entries.length);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  let centralSize = 0;
+  for (const p of centralParts) centralSize += p.length;
+  const end = new Uint8Array([
+    ...u32(0x06054b50),
+    ...u16(0), ...u16(0),
+    ...u16(entries.length), ...u16(entries.length),
+    ...u32(centralSize), ...u32(offset), ...u16(0),
+  ]);
+  return new Blob([...localParts, ...centralParts, end], {type: 'application/zip'});
+};
+
 const setFileFast = (zip, path, data) => {
   zip.files[path] = data;
 };
@@ -1260,38 +1348,43 @@ cd "$(dirname "$0")"
     this.dispatchStage('build-html');
     await new Promise((resolve) => setTimeout(resolve, 0));
     const metadata = getSwitchProjectMetadata(this.options);
-    const zip = new (await getJSZip())();
-    zip.file(SWITCH_PROJECT_FILE, this.project.arrayBuffer, {compression: 'STORE'});
+    this.dispatchStage('switch-prepare');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Use a view to avoid an extra ArrayBuffer copy on large projects.
+    const raw = this.project.data || this.project.arrayBuffer;
+    const sb3Data = raw instanceof Uint8Array
+      ? raw
+      : (raw instanceof ArrayBuffer ? new Uint8Array(raw) : raw);
+
+    /** @type {{name: string, data: any}[]} */
+    const entries = [];
+    entries.push({name: SWITCH_PROJECT_FILE, data: sb3Data});
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     if (metadata.hasCustomIcon) {
       const icon = await Adapter.getAppIcon(this.options.app.icon);
-      zip.file(SWITCH_ICON_FILE, icon, {compression: 'STORE'});
+      entries.push({name: SWITCH_ICON_FILE, data: icon});
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
 
     // Controller mapping read by ScratchEverywhere as romfs:/project.sb3.json.
     const controls = this.options.switchControls;
     if (controls && typeof controls === 'object') {
-      zip.file(SWITCH_CONTROLS_FILE, `${JSON.stringify(generateSwitchControlsFile(controls), null, 2)}\n`, {compression: 'STORE'});
+      entries.push({name: SWITCH_CONTROLS_FILE, data: `${JSON.stringify(generateSwitchControlsFile(controls), null, 2)}\n`});
     }
 
     for (const [path, contents] of Object.entries(generateSwitchProjectFiles(metadata))) {
-      zip.file(path, contents);
+      entries.push({name: path, data: contents});
     }
 
     this.ensureNotAborted();
     this.dispatchStage('compressing');
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const blob = await zip.generateAsync({
-      type: 'blob',
-      // STORE avoids main-thread DEFLATE freeze; the embedded .sb3 is already compressed.
-      compression: 'STORE',
-      platform: 'UNIX',
-      streamFiles: true
-    }, (meta) => {
+    // STORE-only zip builder avoids JSZip import/CRC/copy main-thread freeze on large sb3.
+    const blob = await makeStoreZip(entries, (progress) => {
       this.dispatchEvent(new CustomEvent('zip-progress', {
-        detail: {
-          progress: meta.percent / 100
-        }
+        detail: { progress }
       }));
     });
     return {
