@@ -45,7 +45,7 @@
     "@babel/core": "^7.16.5",
     "@babel/preset-env": "^7.16.5",
     "@turbowarp/scratch-storage": "^2.0.0",
-    "@turbowarp/scratch-svg-renderer": "^1.1.0",
+    "@turbowarp/scratch-svg-renderer": "^2.0.0",
     "babel-loader": "^8.2.3",
     "copy-webpack-plugin": "^6.4.1",
     "cross-env": "^10.1.0",
